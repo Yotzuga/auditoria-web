@@ -529,6 +529,38 @@ export function useStore() {
     [writeCell],
   )
 
+  // Varias casillas a la vez (p. ej. «Completar números»): se deshacen y rehacen de una sola vez.
+  const batchSeq = useRef(0)
+  const setCells = useCallback(
+    (list) => {
+      const s = latest.current
+      const m = s.maps.find((x) => x.id === s.currentId)
+      if (!m) return 0
+      const cambios = list.filter((x) => !sameCell(m.cells[`${x.r},${x.c}`] ?? null, x.cell))
+      if (!cambios.length) return 0
+      const h = stackOf(m.id)
+      const batch = ++batchSeq.current
+      for (const x of cambios) h.past.push({ key: `${x.r},${x.c}`, before: m.cells[`${x.r},${x.c}`] ?? null, after: x.cell ?? null, batch })
+      while (h.past.length > MAX_UNDO) h.past.shift()
+      h.future.length = 0
+      bumpHist((n) => n + 1)
+      update((st) => ({
+        ...st,
+        maps: st.maps.map((mm) => {
+          if (mm.id !== m.id) return mm
+          const cells = { ...mm.cells }
+          for (const x of cambios) {
+            if (x.cell) cells[`${x.r},${x.c}`] = x.cell
+            else delete cells[`${x.r},${x.c}`]
+          }
+          return { ...mm, cells, updatedAt: Date.now() }
+        }),
+      }))
+      return cambios.length
+    },
+    [update],
+  )
+
   // Devuelve la casilla afectada ({ r, c }) para llevar la selección hasta ella, o null si no había nada que deshacer.
   const stepHistory = useCallback(
     (from, to, field, back) => {
@@ -537,16 +569,20 @@ export function useStore() {
       const h = stackOf(id)
       const e = h[from].pop()
       if (!e) return null
+      const grupo = [e]
+      while (e.batch && h[from].length && h[from][h[from].length - 1].batch === e.batch) grupo.push(h[from].pop())
       const m = s.maps.find((x) => x.id === id)
       // si el mapa cambió por otro lado (archivo, nube), esos pasos ya no valen
-      if (!m || !sameCell(m.cells[e.key] ?? null, e[back])) {
+      if (!m || grupo.some((g) => !sameCell(m.cells[g.key] ?? null, g[back]))) {
         h.past.length = 0
         h.future.length = 0
         bumpHist((n) => n + 1)
         return null
       }
-      h[to].push(e)
-      writeCell(id, e.key, e[field])
+      for (const g of grupo) {
+        h[to].push(g)
+        writeCell(id, g.key, g[field])
+      }
       bumpHist((n) => n + 1)
       const [r, c] = e.key.split(',').map(Number)
       return { r, c }
@@ -596,6 +632,7 @@ export function useStore() {
     flush,
     exportText,
     setCell,
+    setCells,
     undo,
     redo,
     canUndo,

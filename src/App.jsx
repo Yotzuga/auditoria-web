@@ -14,13 +14,14 @@ import { key, stats } from './lib/cells'
 import { nextMapName, useStore } from './lib/store'
 import { downloadText } from './lib/exportFile'
 import { cercanas, revisar } from './lib/reglas'
+import { completarNumeros, minasCompletas } from './lib/completar'
 
 const DIGIT = /^Digit([0-8])$/
 const NUMPAD = /^Numpad([1-8])$/
 
 export default function App() {
   const {
-    state, map, savedAt, dirty, file, cloud, hasData, flush, exportText, setCell, undo, redo, canUndo, canRedo, createMap, openMap, deleteMap,
+    state, map, savedAt, dirty, file, cloud, hasData, flush, exportText, setCell, setCells, undo, redo, canUndo, canRedo, createMap, openMap, deleteMap,
     linkNew, linkExisting, reconnect, cloudSignIn, cloudSignOut, cloudUseRemote, cloudKeepLocal,
   } = useStore()
   const mobile = useMedia('(max-width: 767px)') // pantalla vertical: diseño móvil
@@ -74,6 +75,13 @@ export default function App() {
     const rc = redo()
     if (rc) setSel(rc)
   }, [redo])
+
+  // con todas las minas marcadas: los # y – sin revelar reciben su número (un solo paso de deshacer)
+  const pendientes = useMemo(() => completarNumeros(map), [map])
+  const completar = useMemo(
+    () => ({ count: pendientes.length, completo: minasCompletas(map), run: () => setCells(pendientes) }),
+    [pendientes, setCells, map],
+  )
 
   const fixIssue = useCallback((it) => setCell(it.r, it.c, it.fix), [setCell])
 
@@ -229,7 +237,7 @@ export default function App() {
         />
         <div className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
           <BoardPanel map={map} sel={safeSel} onSelect={setSel} bad={rev.cells} history={{ canUndo, canRedo, onUndo: doUndo, onRedo: doRedo }} picker={modelo && picker && cell?.t === 'X' ? { cell, onPick: pickReward, onClose: closePicker } : null} overlay={modelo ? overlay : null} fitKey={modelo ? 'm' : 'a'} />
-          {!mobile && <ModeloPanel map={map} active={modelo} onGo={setSel} onOverlay={setOverlay} />}
+          {!mobile && <ModeloPanel map={map} active={modelo} onGo={setSel} onOverlay={setOverlay} completar={completar} />}
           {!modelo && (
           <Inspector
             sel={safeSel}

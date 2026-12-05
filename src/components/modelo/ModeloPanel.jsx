@@ -8,6 +8,7 @@ import Plan from './Plan'
 import Ranking from './Ranking'
 import Registrar, { emptyReg } from './Registrar'
 import Resumen from './Resumen'
+import Completar from './Completar'
 import Pago from './Pago'
 import { Spinner, StatusStrip } from './ui'
 
@@ -18,7 +19,7 @@ const k = (r, c) => `${r},${c}`
  * Panel lateral «Modelo»: habla con el motor local (bm2.py servir) sobre el tablero tal como se ve en pantalla.
  * `onOverlay` recibe lo que el tablero debe resaltar (casillas seguras, plan numerado, ventana elegida).
  */
-export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
+export default function ModeloPanel({ map, active = true, onGo, onOverlay, completar }) {
   // Se queda montado (oculto) al volver a Auditoría: así no se pierde el plan, ni el SP que ya escribiste en Registrar.
   const m = useModelo(map, active)
   const [tab, setTab] = useState('Revisar')
@@ -181,6 +182,8 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
                 </div>
               </div>
             )}
+
+            {(tab === 'Revisar' || tab === 'Plan') && <Completar completar={completar} />}
 
             {tab === 'Revisar' && (rev ? <Revisar d={rev} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} /> : m.lastRevisa && <Revisar d={m.lastRevisa} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} />)}
 
