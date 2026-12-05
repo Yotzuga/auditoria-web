@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleDashed, Crosshair, Info, Lock, MousePointerClick, X } from 'lucide-react'
+import { ArrowRight, Check, CircleDashed, Crosshair, Info, Lightbulb, Lock, MousePointerClick, X } from 'lucide-react'
 import CellGlyph from '../CellGlyph'
 import { Cta, Note, card, rcText } from './ui'
 
@@ -160,6 +160,45 @@ function Factible({ d, blocked }) {
   )
 }
 
+/** Correcciones de UNA casilla que dejarían el tablero consistente (viene del motor cuando hay inconsistencias o no es factible). */
+function Hipotesis({ list, onGo, vacio }) {
+  if (!list?.length) {
+    return vacio ? <Note>Ninguna corrección de una sola casilla arregla el tablero: hay varios errores a la vez. Revisa los números cercanos a las inconsistencias.</Note> : null
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-accent-mid bg-accent-soft/30 p-4">
+      <div className="flex items-center gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft">
+          <Lightbulb size={16} className="text-accent" />
+        </span>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[15px] font-semibold">Posibles correcciones</span>
+          <span className="text-[13px] text-ink-2">Cambiando solo una casilla, el tablero quedaría en orden.</span>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5 sm:pl-[50px]">
+        {list.map((h, i) => {
+          const go = h.fila != null && h.col != null
+          const Tag = go ? 'button' : 'div'
+          return (
+            <Tag
+              key={i}
+              {...(go ? { type: 'button', onClick: () => onGo({ r: h.fila - 1, c: h.col - 1 }) } : {})}
+              className={`flex items-start justify-between gap-3 rounded-xl border border-line bg-bg px-3.5 py-2.5 text-left ${go ? 'hover:brightness-125' : ''}`}
+            >
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-[13px] leading-snug">{h.texto}</span>
+                {!h.verificada && <span className="text-[11px] leading-snug text-ink-3">Sin contradicción visible; el tablero está muy abierto para comprobar el total.</span>}
+              </span>
+              {go && <ArrowRight size={13} className="mt-0.5 shrink-0 text-accent" />}
+            </Tag>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Cells({ title, hint, cells, tone, onGo, icon: Icon }) {
   if (!cells?.length) return null
   const t = tone === 'ok' ? 'border-success text-success hover:bg-success-soft' : 'border-accent text-accent hover:bg-accent-soft'
@@ -197,6 +236,7 @@ export default function Revisar({ d, onGo, onPlan, planning }) {
       <Found c={d.conteos} />
       <Inconsistencias list={bad} onGo={onGo} />
       <Factible d={d} blocked={blocked} />
+      <Hipotesis list={d.hipotesis} onGo={onGo} vacio={(blocked || noFeas) && Array.isArray(d.hipotesis)} />
       <Cells title="Casillas seguras" hint="clic gratis" cells={d.casillas_seguras} tone="ok" onGo={onGo} icon={MousePointerClick} />
       <Cells title="Minas deducidas" hint="ponles x" cells={d.minas_seguras} tone="accent" onGo={onGo} icon={Crosshair} />
       {d.blancos_no_cero?.length > 0 && (

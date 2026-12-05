@@ -4,7 +4,27 @@ import { Cta, Empty, card, rcText } from './ui'
 const pct = (p) => (p == null ? '—' : `${Math.round(p * 100)}%`)
 
 /** Pestaña «Ranking»: las mejores ventanas con su SP esperado (≈ = extrapolado fuera del rango de tus datos). */
-export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo }) {
+function Orden({ value, onChange, busy }) {
+  const opts = [['sp', 'SP esperado'], ['p100', 'P≥100']]
+  return (
+    <div role="group" aria-label="Ordenar por" className="flex items-center gap-1 rounded-[10px] border border-line bg-bg p-1">
+      {opts.map(([v, l]) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={value === v}
+          disabled={busy}
+          onClick={() => value !== v && onChange(v)}
+          className={`h-7 rounded-md px-2.5 text-xs ${value === v ? 'bg-surface-2 font-semibold text-ink' : 'font-medium text-ink-2 hover:text-ink'} disabled:opacity-60`}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo, onOrden, calc }) {
   if (!rank) {
     return (
       <>
@@ -26,8 +46,11 @@ export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo 
           <span className="text-[15px] font-semibold">Mejores ventanas</span>
           <span className="text-xs text-ink-3">top {top.length}</span>
         </div>
-        <span className="text-[11px] text-ink-3">Toca una fila para verla en el mapa</span>
+        <Orden value={rank.orden || 'sp'} onChange={onOrden} busy={calc} />
       </div>
+      <span className="px-0.5 text-[11px] text-ink-3">
+        {rank.orden === 'p100' ? 'Ordenado por la probabilidad de llegar a 100 SP (el plan también cambia).' : 'Ordenado por SP esperado.'} Toca una fila para verla en el mapa.
+      </span>
       <div className="flex flex-col">
         <div className="grid grid-cols-[22px_1fr_70px_36px_40px_40px_44px] items-center gap-x-2 border-b border-line px-3 pb-1.5 text-[10px] text-ink-3">
           <span />
@@ -55,7 +78,7 @@ export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo 
                 <span className="pl-0.5 text-[9px] font-normal text-ink-3">±{Number(w.margen95).toFixed(1)}</span>
               </span>
               <span className="text-right font-num text-xs text-ink-2">{pct(w.p70)}</span>
-              <span className="text-right font-num text-xs text-ink-2">{pct(w.p100)}</span>
+              <span className={`text-right font-num text-xs ${rank.orden === 'p100' ? 'font-semibold text-ink' : 'text-ink-2'}`}>{pct(w.p100)}</span>
               <span className="text-right font-num text-xs text-ink-2">{Number(w.minas_esperadas).toFixed(2)}</span>
               <span className="text-right font-num text-xs text-ink-2">{Number(w.s_esperado).toFixed(1)}</span>
             </button>

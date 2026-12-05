@@ -21,6 +21,7 @@ export function useModelo(map, active) {
   const [revisa, setRevisa] = useState(null) // { d, key }
   const [rank, setRank] = useState(null) // { d, key }
   const [retro, setRetro] = useState(null) // { d, key } — respuesta de /modelo con retroalimentación
+  const [resumen, setResumen] = useState(null) // respuesta de /resumen (todos los disparos; no depende del tablero)
   const [busy, setBusy] = useState({}) // { revisa, rank, retro, save }
   const [error, setError] = useState(null) // { text, inconsistencias? }
 
@@ -145,9 +146,9 @@ export function useModelo(map, active) {
 
   /** Calcula el plan. Guarda la foto base y el plan del mapa (así los disparos se comparan contra ellos). */
   const calcPlan = useCallback(
-    async (umbral = 76) => {
+    async (umbral = 76, orden = 'sp') => {
       const k = keyRef.current
-      const d = await req('rank', '/rankea', { ...boardBody(mapRef.current), precision: 'normal', umbral, guardar: true })
+      const d = await req('rank', '/rankea', { ...boardBody(mapRef.current), precision: 'normal', umbral, orden, guardar: true })
       if (d && keyRef.current === k) {
         setRank({ d, key: k })
         doRetro()
@@ -156,6 +157,13 @@ export function useModelo(map, active) {
     },
     [req, doRetro],
   )
+
+  /** Totales de todos los disparos (general, por mapa, por tramo y por fecha). */
+  const doResumen = useCallback(async () => {
+    const d = await req('resumen', '/resumen', undefined, { quiet: true, errors: true })
+    if (d && d.ok !== false) setResumen(d)
+    return d
+  }, [req])
 
   const saveShots = useCallback(
     (cuerpo) => req('save', '/disparos', { ...boardBody(mapRef.current), ...cuerpo }, { quiet: true, errors: true }),
@@ -188,10 +196,11 @@ export function useModelo(map, active) {
   return {
     server, token, status, lastTry, offMsg, authMsg, busy, error, setError,
     revisa: fresh(revisa), rank: fresh(rank), retro: fresh(retro),
+    resumen,
     lastRevisa: revisa?.d || null, lastRank: rank?.d || null, lastRetro: retro?.d || null,
     rankStale: !!rank && rank.key !== key,
     revisaStale: !!revisa && revisa.key !== key,
     key,
-    connect, doRevisa, doRetro, calcPlan, saveShots, importHistory, setServer, setToken, forgetToken,
+    connect, doRevisa, doRetro, doResumen, calcPlan, saveShots, importHistory, setServer, setToken, forgetToken,
   }
 }

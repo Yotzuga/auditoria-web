@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bomb, Crosshair, ListChecks, Minus, MousePointerClick, Plus, RefreshCw } from 'lucide-react'
+import { Bomb, Crosshair, ListChecks, Minus, MousePointerClick, OctagonAlert, Plus, RefreshCw, TrendingUp } from 'lucide-react'
 import { windowText } from '../../lib/modelo'
 import { Cta, Empty, Note, Spinner, card, rcText } from './ui'
 
@@ -14,6 +14,24 @@ function Stale({ onRecalc, busy }) {
         {busy ? <Spinner size={13} /> : <RefreshCw size={13} />}
         Recalcular
       </button>
+    </div>
+  )
+}
+
+/** ¿Conviene seguir disparando en este mapa? Lo decide el motor según el SP esperado de la mejor ventana. */
+function Parar({ p }) {
+  if (!p?.mensaje) return null
+  const stop = p.recomendar
+  return (
+    <div className={`flex items-start gap-3 rounded-xl border px-3.5 py-3 ${stop ? 'border-danger/40 bg-danger/[0.07]' : 'border-line bg-bg'}`}>
+      <span className={`mt-px flex size-7 shrink-0 items-center justify-center rounded-full ${stop ? 'bg-danger/15' : 'bg-success-soft'}`}>
+        {stop ? <OctagonAlert size={14} className="text-danger" /> : <TrendingUp size={14} className="text-success" />}
+      </span>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className={`text-[13px] font-semibold ${stop ? 'text-danger' : ''}`}>{stop ? 'Conviene parar en este mapa' : 'Todavía conviene disparar'}</span>
+        <span className="text-xs leading-snug text-ink-2">{p.mensaje}</span>
+        <span className="text-[11px] text-ink-3">{p.disparos_en_mapa} {p.disparos_en_mapa === 1 ? 'disparo registrado' : 'disparos registrados'} en este mapa</span>
+      </div>
     </div>
   )
 }
@@ -67,6 +85,7 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
   return (
     <>
       {stale && <Stale onRecalc={onCalc} busy={calc} />}
+      <Parar p={rank.parar} />
       {plan.length === 0 && porUbicar === 0 ? (
         <Empty icon={MousePointerClick} title="No quedan minas por ubicar: solo clics gratis" text="Todas las minas del mapa ya están identificadas. Abre las casillas seguras sin gastar dinamita.">
           <button type="button" onClick={() => onTab('Revisar')} className="mt-1 flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface-2 px-4 text-[13px] font-medium hover:brightness-125">
@@ -79,7 +98,7 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
           <div className="flex items-center justify-between gap-3 px-0.5">
             <div className="flex items-baseline gap-2">
               <span className="text-[15px] font-semibold">Plan sin solapes</span>
-              <span className="text-xs text-ink-3">{plan.length} {plan.length === 1 ? 'disparo' : 'disparos'}</span>
+              <span className="text-xs text-ink-3">{plan.length} {plan.length === 1 ? 'disparo' : 'disparos'}{rank.orden === 'p100' ? ' · por P≥100' : ''}</span>
             </div>
             <Umbral value={umbral} onChange={onUmbral} />
           </div>

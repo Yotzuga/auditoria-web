@@ -7,10 +7,11 @@ import Revisar from './Revisar'
 import Plan from './Plan'
 import Ranking from './Ranking'
 import Registrar, { emptyReg } from './Registrar'
+import Resumen from './Resumen'
 import Pago from './Pago'
 import { Spinner, StatusStrip } from './ui'
 
-const TABS = ['Revisar', 'Plan', 'Ranking', 'Registrar']
+const TABS = ['Revisar', 'Plan', 'Ranking', 'Registrar', 'Resumen']
 const k = (r, c) => `${r},${c}`
 
 /**
@@ -22,6 +23,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
   const m = useModelo(map, active)
   const [tab, setTab] = useState('Revisar')
   const [umbral, setUmbral] = useState(76)
+  const [orden, setOrden] = useState('sp') // cómo se ordena el ranking: 'sp' (SP esperado) | 'p100' (prob. de llegar a 100)
   const [focus, setFocus] = useState(null) // { r, c, w: ventana de la API, n }
   const [reg, setReg] = useState(emptyReg)
 
@@ -63,10 +65,19 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
     onGo({ r: w.fila - 1, c: w.col - 1 })
   }
 
-  const calc = async () => {
-    const d = await m.calcPlan(umbral)
-    if (d) setTab('Plan')
+  const calc = async (o = orden, ir = true) => {
+    const d = await m.calcPlan(umbral, o)
+    if (d && ir) setTab('Plan')
   }
+  const cambiaOrden = (o) => {
+    setOrden(o)
+    calc(o, false)
+  }
+  // la pestaña Resumen lee todos los disparos: se pide al abrirla
+  const { doResumen } = m
+  useEffect(() => {
+    if (active && status === 'ok' && tab === 'Resumen') doResumen()
+  }, [active, status, tab, doResumen])
 
   const modeloObj = lastRetro || lastRank?.modelo
   const retro = lastRetro?.retroalimentacion
@@ -127,7 +138,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
             Recalcular
           </button>
         </div>
-        <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-bg p-1">
+        <div role="tablist" className="grid grid-cols-5 gap-1 rounded-xl border border-line bg-bg p-1">
           {TABS.map((t) => (
             <button
               key={t}
@@ -139,7 +150,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
                 m.setError(null)
               }}
               disabled={off || auth}
-              className={`h-8 rounded-lg text-[13px] ${tab === t ? 'bg-surface-2 font-semibold text-ink' : 'font-medium text-ink-2 hover:text-ink'} ${off || auth ? 'opacity-45' : ''}`}
+              className={`h-8 rounded-lg text-xs sm:text-[13px] ${tab === t ? 'bg-surface-2 font-semibold text-ink' : 'font-medium text-ink-2 hover:text-ink'} ${off || auth ? 'opacity-45' : ''}`}
             >
               {t}
             </button>
@@ -171,7 +182,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
               </div>
             )}
 
-            {tab === 'Revisar' && (rev ? <Revisar d={rev} onGo={onGo} onPlan={calc} planning={m.busy.rank} /> : m.lastRevisa && <Revisar d={m.lastRevisa} onGo={onGo} onPlan={calc} planning={m.busy.rank} />)}
+            {tab === 'Revisar' && (rev ? <Revisar d={rev} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} /> : m.lastRevisa && <Revisar d={m.lastRevisa} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} />)}
 
             {tab !== 'Revisar' && tab !== 'Registrar' && <StatusStrip revisa={rev || m.lastRevisa} rank={lastRank} onGo={onGo} />}
             {tab === 'Registrar' && <StatusStrip revisa={rev || m.lastRevisa} rank={lastRank} onGo={onGo} />}
@@ -182,7 +193,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
                 stale={rankStale}
                 umbral={umbral}
                 onUmbral={setUmbral}
-                onCalc={calc}
+                onCalc={() => calc()}
                 calc={m.busy.rank}
                 canCalc={canCalc}
                 focus={focus}
@@ -191,7 +202,8 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
                 pagoSlot={pagoMapa}
               />
             )}
-            {tab === 'Ranking' && <Ranking rank={lastRank} focus={focus} onFocus={onFocus} onTab={setTab} pagoSlot={pago} modelo={modeloObj} />}
+            {tab === 'Ranking' && <Ranking rank={lastRank} focus={focus} onFocus={onFocus} onTab={setTab} pagoSlot={pago} modelo={modeloObj} onOrden={cambiaOrden} calc={m.busy.rank} />}
+            {tab === 'Resumen' && <Resumen d={m.resumen} busy={m.busy.resumen} onReload={doResumen} mapaNombre={map.name} />}
             {tab === 'Registrar' && (
               <Registrar
                 plan={lastRank?.plan || []}
@@ -199,7 +211,10 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay }) {
                 reg={reg}
                 setReg={setReg}
                 saveShots={m.saveShots}
-                afterSave={() => m.doRetro()}
+                afterSave={() => {
+                  m.doRetro()
+                  doResumen()
+                }}
                 onGo={onGo}
                 pagoSlot={pago}
                 board={{ rows: map.rows, cols: map.cols }}
