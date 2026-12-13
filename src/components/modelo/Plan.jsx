@@ -1,10 +1,6 @@
-import { useState } from 'react'
-import { Bomb, Crosshair, ListChecks, Minus, MousePointerClick, OctagonAlert, Plus, RefreshCw, TrendingUp } from 'lucide-react'
-import { windowText } from '../../lib/modelo'
+import { CircleAlert, Crosshair, ListChecks, Minus, MousePointerClick, OctagonAlert, Plus, RefreshCw, Save, TrendingUp } from 'lucide-react'
 import { Cta, Empty, Note, Spinner, card, rcText } from './ui'
-
-const pct = (p) => (p == null ? '—' : `${Math.round(p * 100)}%`)
-const sp = (w) => `${w.fuera_de_rango ? '≈' : ''}${Number(w.sp_esperado).toFixed(1)}`
+import { Banners, Detectados, Manual, PlanRow, useRegistro } from './Registrar'
 
 function Stale({ onRecalc, busy }) {
   return (
@@ -50,11 +46,42 @@ function Umbral({ value, onChange }) {
   )
 }
 
-/** Pestaña «Plan»: los disparos sin solapes que valen la dinamita. */
-export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canCalc, focus, onFocus, onTab, pagoSlot }) {
-  if (!rank) {
-    return (
-      <>
+/** Pestaña «Plan»: los disparos sin solapes, con su SP real para registrarlos ahí mismo (Enter: siguiente · Ctrl Enter: guardar). */
+export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canCalc, focus, onFocus, onTab, pagoSlot, registro }) {
+  const R = useRegistro({ ...registro, plan: rank?.plan || [] })
+  const { reg, setReg, onGo, board } = registro
+  const plan = rank?.plan || []
+  const porUbicar = rank?.motor?.minas_por_ubicar
+  const sig = rank?.siguiente_fuera_del_plan
+  const neto = rank?.neto_plan
+  const changed = rank && umbral !== rank.umbral
+  const pick = (w) => onFocus(w)
+
+  // Enter → siguiente SP · Shift+Enter → anterior · Ctrl+Enter → guardar
+  const onKeyDown = (e) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault()
+      R.doSave()
+      return
+    }
+    if (!e.target.matches?.('input[data-sp]')) return
+    e.preventDefault()
+    const inputs = [...e.currentTarget.querySelectorAll('input[data-sp]:not(:disabled)')]
+    const next = inputs[inputs.indexOf(e.target) + (e.shiftKey ? -1 : 1)]
+    if (next) {
+      next.focus()
+      next.select()
+    }
+  }
+
+  const sinPlan = !rank
+  const soloClics = !!rank && plan.length === 0 && porUbicar === 0
+
+  return (
+    <div className="contents" onKeyDown={onKeyDown}>
+      <Banners reg={reg} R={R} />
+      {sinPlan ? (
         <Empty
           icon={Crosshair}
           title="Todavía no hay plan"
@@ -72,103 +99,95 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
             </button>
           )}
         </Empty>
-        {pagoSlot}
-      </>
-    )
-  }
-  const plan = rank.plan || []
-  const porUbicar = rank.motor?.minas_por_ubicar
-  const sig = rank.siguiente_fuera_del_plan
-  const neto = rank.neto_plan
-  const changed = umbral !== rank.umbral
-
-  return (
-    <>
-      {stale && <Stale onRecalc={onCalc} busy={calc} />}
-      <Parar p={rank.parar} />
-      {plan.length === 0 && porUbicar === 0 ? (
-        <Empty icon={MousePointerClick} title="No quedan minas por ubicar: solo clics gratis" text="Todas las minas del mapa ya están identificadas. Abre las casillas seguras sin gastar dinamita.">
-          <button type="button" onClick={() => onTab('Revisar')} className="mt-1 flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface-2 px-4 text-[13px] font-medium hover:brightness-125">
-            <ListChecks size={15} />
-            Ver clics gratis en Revisar
-          </button>
-        </Empty>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-3 px-0.5">
-            <div className="flex items-baseline gap-2">
-              <span className="text-[15px] font-semibold">Plan sin solapes</span>
-              <span className="text-xs text-ink-3">{plan.length} {plan.length === 1 ? 'disparo' : 'disparos'}{rank.orden === 'p100' ? ' · por P≥100' : ''}</span>
-            </div>
-            <Umbral value={umbral} onChange={onUmbral} />
-          </div>
-          {changed && (
-            <button type="button" onClick={onCalc} disabled={calc} className="flex h-9 items-center justify-center gap-2 rounded-[10px] border border-line bg-surface-2 text-xs font-medium hover:brightness-125 disabled:opacity-60">
-              {calc ? <Spinner size={13} /> : <RefreshCw size={13} />}
-              Recalcular con SP ≥ {umbral}
-            </button>
-          )}
-          {plan.length === 0 ? (
-            <div className={`${card} px-4 py-6 text-center text-[13px] text-ink-2`}>Ninguna ventana alcanza SP ≥ {rank.umbral}.</div>
+          {stale && <Stale onRecalc={onCalc} busy={calc} />}
+          <Parar p={rank.parar} />
+          {soloClics ? (
+            <Empty icon={MousePointerClick} title="No quedan minas por ubicar: solo clics gratis" text="Todas las minas del mapa ya están identificadas. Abre las casillas seguras sin gastar dinamita.">
+              <button type="button" onClick={() => onTab('Revisar')} className="mt-1 flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface-2 px-4 text-[13px] font-medium hover:brightness-125">
+                <ListChecks size={15} />
+                Ver clics gratis en Revisar
+              </button>
+            </Empty>
           ) : (
-            <div className="flex flex-col gap-1.5">
-              <div className="grid grid-cols-[1fr_44px_44px_52px] items-center gap-x-2 px-3 text-[10px] text-ink-3">
-                <span className="pl-[38px]">Disparo</span>
-                <span className="text-right">SP esp</span>
-                <span className="text-right">P≥70</span>
-                <span className="text-right">≥3 minas</span>
+            <>
+              <div className="flex items-center justify-between gap-3 px-0.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[15px] font-semibold">Plan sin solapes</span>
+                  <span className="text-xs text-ink-3">{plan.length} {plan.length === 1 ? 'disparo' : 'disparos'}{rank.orden === 'p100' ? ' · por P≥100' : ''}</span>
+                </div>
+                <Umbral value={umbral} onChange={onUmbral} />
               </div>
-              {plan.map((w, i) => {
-                const on = focus?.r === w.fila - 1 && focus?.c === w.col - 1
-                return (
-                  <button
-                    key={`${w.fila},${w.col}`}
-                    type="button"
-                    onClick={() => onFocus(w, i + 1)}
-                    aria-pressed={on}
-                    className={`grid grid-cols-[1fr_44px_44px_52px] items-center gap-x-2 rounded-xl border px-3 py-1.5 text-left ${on ? 'border-model bg-model-soft' : 'border-transparent hover:bg-surface-2/60'}`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span className={`flex size-6 shrink-0 items-center justify-center rounded-full font-num text-[11px] font-semibold ${on ? 'bg-model text-model-ink' : 'bg-model-strong text-model'}`}>{i + 1}</span>
-                      <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="truncate text-[13px] font-medium">{rcText(w.fila, w.col)}</span>
-                        <span className="truncate text-[11px] text-ink-3">{windowText(w.ventana)}</span>
-                      </span>
-                    </span>
-                    <span className="text-right font-num text-base font-semibold">{Math.round(w.sp_esperado)}</span>
-                    <span className="text-right font-num text-xs text-ink-2">{pct(w.p70)}</span>
-                    <span className="text-right font-num text-xs text-ink-2">{pct(w.p_tres_o_mas_minas)}</span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-          {plan.length > 0 && (
-            <div className="flex flex-col gap-2 border-t border-line pt-3.5 text-[13px]">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-ink-2">Neto esperado del plan</span>
-                <span className="flex items-baseline gap-3">
-                  <span className="text-xs text-ink-3">{plan.length} × 100 SP de dinamita</span>
-                  <span className={`font-num text-[15px] font-semibold ${neto >= 0 ? 'text-success' : 'text-danger'}`}>{neto >= 0 ? '+' : '−'}{Math.abs(neto)} SP</span>
-                </span>
-              </div>
-              {sig && (
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-ink-2">Siguiente mejor fuera del plan</span>
-                  <span className="font-num text-[13px] font-semibold">{rcText(sig.fila, sig.col)} · ~{Math.round(sig.sp_esperado)}</span>
+              {changed && (
+                <button type="button" onClick={onCalc} disabled={calc} className="flex h-9 items-center justify-center gap-2 rounded-[10px] border border-line bg-surface-2 text-xs font-medium hover:brightness-125 disabled:opacity-60">
+                  {calc ? <Spinner size={13} /> : <RefreshCw size={13} />}
+                  Recalcular con SP ≥ {umbral}
+                </button>
+              )}
+              {plan.length === 0 ? (
+                <div className={`${card} px-4 py-6 text-center text-[13px] text-ink-2`}>Ninguna ventana alcanza SP ≥ {rank.umbral}.</div>
+              ) : (
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2.5 px-2.5 text-[10px] text-ink-3">
+                    <span className="w-[22px] shrink-0" />
+                    <span className="min-w-0 flex-1">Disparo</span>
+                    <span className="w-11 shrink-0 text-right">SP esp</span>
+                    <span className="w-[72px] shrink-0 text-right">SP real</span>
+                    <span className="w-[72px] shrink-0" />
+                  </div>
+                  {plan.map((w, i) => (
+                    <PlanRow key={`${w.fila},${w.col}`} w={w} i={i} reg={reg} setReg={setReg} onGo={onGo} on={focus?.r === w.fila - 1 && focus?.c === w.col - 1} onPick={pick} />
+                  ))}
+                  <p className="px-1 pt-1 text-[11px] text-ink-3">Enter: siguiente · Ctrl Enter: guardar</p>
                 </div>
               )}
-            </div>
+            </>
           )}
         </>
       )}
-      {rank.motor?.convergio === false && (
+
+      <Detectados R={R} reg={reg} setReg={setReg} onGo={onGo} onPick={pick} />
+      <Manual reg={reg} setReg={setReg} board={board} />
+
+      {rank && plan.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-line pt-3.5 text-[13px]">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-ink-2">Neto esperado del plan</span>
+            <span className="flex items-baseline gap-3">
+              <span className="text-xs text-ink-3">{plan.length} × 100 SP de dinamita</span>
+              <span className={`font-num text-[15px] font-semibold ${neto >= 0 ? 'text-success' : 'text-danger'}`}>{neto >= 0 ? '+' : '−'}{Math.abs(neto)} SP</span>
+            </span>
+          </div>
+          {sig && (
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-ink-2">Siguiente mejor fuera del plan</span>
+              <span className="font-num text-[13px] font-semibold">{rcText(sig.fila, sig.col)} · ~{Math.round(sig.sp_esperado)}</span>
+            </div>
+          )}
+        </div>
+      )}
+      {rank?.motor?.convergio === false && (
         <Note>El muestreo no convergió del todo (R-hat {rank.motor.rhat_max}, ESS {Math.round(rank.motor.ess_min)}): trata las probabilidades con cuidado o repite el cálculo.</Note>
       )}
       {pagoSlot}
-      <div className="pointer-events-none sticky -bottom-5 -mx-1 mt-auto bg-gradient-to-t from-surface from-70% to-transparent px-1 pb-5 pt-4 [&>*]:pointer-events-auto">
-        <Cta icon={Bomb} onClick={() => onTab('Registrar')}>Ya disparé · registrar resultados</Cta>
+
+      {R.problems.length > 0 && (
+        <div className="flex flex-col gap-1">
+          {R.problems.slice(0, 3).map((p) => <p key={p} className="flex items-start gap-1.5 text-xs text-danger"><CircleAlert size={13} className="mt-px shrink-0" />{p}</p>)}
+        </div>
+      )}
+
+      <div className="pointer-events-none sticky -bottom-5 -mx-1 mt-auto flex flex-col gap-2.5 bg-gradient-to-t from-surface from-75% to-transparent px-1 pb-5 pt-4 [&>*]:pointer-events-auto">
+        <Cta icon={Save} onClick={R.doSave} busy={R.saving} disabled={!R.pending.length || R.problems.length > 0}>
+          {R.saving ? 'Guardando…' : R.pending.length ? `Guardar ${R.pending.length} ${R.pending.length === 1 ? 'disparo' : 'disparos'} y actualizar modelo` : 'Escribe el SP de lo que disparaste'}
+        </Cta>
+        <p className="px-1 text-center text-[11px] leading-snug text-ink-3">
+          {R.warnRows.length
+            ? `${R.warnRows.map(([, r]) => rcText(r.fila, r.col)).join(', ')} no se guardó: ordena el tablero y vuelve a guardar. Lo que escribiste se conserva.`
+            : `Las filas sin SP o marcadas como «No disparé» se ignoran.${R.anyOld ? ' Los de una foto base anterior se registran contra esa foto.' : ''}`}
+        </p>
       </div>
-    </>
+    </div>
   )
 }

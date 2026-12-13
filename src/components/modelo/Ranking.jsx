@@ -1,4 +1,4 @@
-import { Bomb, Crosshair, Info } from 'lucide-react'
+import { Crosshair, Info, Target } from 'lucide-react'
 import { Cta, Empty, card, rcText } from './ui'
 
 const pct = (p) => (p == null ? '—' : `${Math.round(p * 100)}%`)
@@ -95,7 +95,7 @@ export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo,
       )}
       {pagoSlot}
       <div className="pointer-events-none sticky -bottom-5 -mx-1 mt-auto bg-gradient-to-t from-surface from-70% to-transparent px-1 pb-5 pt-4 [&>*]:pointer-events-auto">
-        <Cta icon={Bomb} onClick={() => onTab('Registrar')}>Ya disparé · registrar resultados</Cta>
+        <Cta icon={Target} onClick={() => onTab('Plan')}>Ir al Plan · escribir el SP</Cta>
       </div>
     </>
   )

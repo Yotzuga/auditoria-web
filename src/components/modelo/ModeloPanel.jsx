@@ -6,13 +6,13 @@ import { MotorApagado, PideToken } from './Estado'
 import Revisar from './Revisar'
 import Plan from './Plan'
 import Ranking from './Ranking'
-import Registrar, { emptyReg } from './Registrar'
+import { emptyReg } from './Registrar'
 import Resumen from './Resumen'
 import Completar from './Completar'
 import Pago from './Pago'
 import { Spinner, StatusStrip } from './ui'
 
-const TABS = ['Revisar', 'Plan', 'Ranking', 'Registrar', 'Resumen']
+const TABS = ['Revisar', 'Plan', 'Ranking', 'Resumen']
 const k = (r, c) => `${r},${c}`
 
 /**
@@ -20,7 +20,7 @@ const k = (r, c) => `${r},${c}`
  * `onOverlay` recibe lo que el tablero debe resaltar (casillas seguras, plan numerado, ventana elegida).
  */
 export default function ModeloPanel({ map, active = true, onGo, onOverlay, completar }) {
-  // Se queda montado (oculto) al volver a Auditoría: así no se pierde el plan, ni el SP que ya escribiste en Registrar.
+  // Se queda montado (oculto) al volver a Auditoría: así no se pierde el plan, ni el SP que ya escribiste en Plan.
   const m = useModelo(map, active)
   const [tab, setTab] = useState('Revisar')
   const [umbral, setUmbral] = useState(76)
@@ -82,7 +82,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
 
   const modeloObj = lastRetro || lastRank?.modelo
   const retro = lastRetro?.retroalimentacion
-  // el neto y demás totales: «general» (Ranking, Registrar) cuenta todos los mapas; «mapa» (Plan) solo este
+  // el neto y demás totales: «general» (Ranking) cuenta todos los mapas; «mapa» (Plan) solo este
   const pago = (
     <Pago
       modelo={modeloObj}
@@ -139,7 +139,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
             Recalcular
           </button>
         </div>
-        <div role="tablist" className="grid grid-cols-5 gap-1 rounded-xl border border-line bg-bg p-1">
+        <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-bg p-1">
           {TABS.map((t) => (
             <button
               key={t}
@@ -187,8 +187,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
 
             {tab === 'Revisar' && (rev ? <Revisar d={rev} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} /> : m.lastRevisa && <Revisar d={m.lastRevisa} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} />)}
 
-            {tab !== 'Revisar' && tab !== 'Registrar' && <StatusStrip revisa={rev || m.lastRevisa} rank={lastRank} onGo={onGo} />}
-            {tab === 'Registrar' && <StatusStrip revisa={rev || m.lastRevisa} rank={lastRank} onGo={onGo} />}
+            {tab === 'Ranking' && <StatusStrip revisa={rev || m.lastRevisa} rank={lastRank} onGo={onGo} />}
 
             {tab === 'Plan' && (
               <Plan
@@ -203,26 +202,22 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
                 onFocus={onFocus}
                 onTab={setTab}
                 pagoSlot={pagoMapa}
+                registro={{
+                  retro: lastRetro,
+                  reg,
+                  setReg,
+                  saveShots: m.saveShots,
+                  afterSave: () => {
+                    m.doRetro()
+                    doResumen()
+                  },
+                  onGo,
+                  board: { rows: map.rows, cols: map.cols },
+                }}
               />
             )}
             {tab === 'Ranking' && <Ranking rank={lastRank} focus={focus} onFocus={onFocus} onTab={setTab} pagoSlot={pago} modelo={modeloObj} onOrden={cambiaOrden} calc={m.busy.rank} />}
             {tab === 'Resumen' && <Resumen d={m.resumen} busy={m.busy.resumen} onReload={doResumen} mapaNombre={map.name} />}
-            {tab === 'Registrar' && (
-              <Registrar
-                plan={lastRank?.plan || []}
-                retro={lastRetro}
-                reg={reg}
-                setReg={setReg}
-                saveShots={m.saveShots}
-                afterSave={() => {
-                  m.doRetro()
-                  doResumen()
-                }}
-                onGo={onGo}
-                pagoSlot={pago}
-                board={{ rows: map.rows, cols: map.cols }}
-              />
-            )}
           </>
         )}
       </div>

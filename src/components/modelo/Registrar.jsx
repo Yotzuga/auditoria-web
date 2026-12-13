@@ -1,33 +1,38 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight, Ban, Camera, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleMinus, CircleX, CopyCheck, History, Info, Pencil,
-  Plus, ScanSearch, Save, TriangleAlert, Undo2, X,
+  Plus, ScanSearch, TriangleAlert, Undo2, X,
 } from 'lucide-react'
-import { hhmm } from '../../lib/modelo'
-import { Cta, Spinner, card, rcText } from './ui'
+import { SP_MAX, hhmm, spNum } from '../../lib/modelo'
+import { rcText } from './ui'
 import { formula } from './Pago'
+
+// Registro de disparos: vive dentro de la pestaña «Plan» (filas con su SP real, detectados en el mapa y disparos manuales).
 
 export const emptyReg = () => ({ sp: {}, skip: {}, extra: [], seen: {}, results: {}, summary: null, error: null, nextId: 1 })
 
-const keyP = (w) => `p${w.fila},${w.col}`
-const keyD = (d) => `d${d.foto}|${d.fila},${d.col}`
-const spNum = (s) => (/^\d{1,6}$/.test(String(s ?? '').trim()) ? Number(s) : null)
+export const keyP = (w) => `p${w.fila},${w.col}`
+export const keyD = (d) => `d${d.foto}|${d.fila},${d.col}`
+const hayTexto = (s) => String(s ?? '').trim() !== ''
+const RANGO = `SP fuera de rango: revisa el número (0–${SP_MAX}).`
 
-function SpBox({ value, onChange, disabled, ok, warn }) {
+function SpBox({ value, onChange, disabled, warn, bad, onFocus }) {
   return (
     <label
-      className={`flex h-[42px] w-[78px] shrink-0 items-center justify-end gap-1.5 rounded-[10px] border bg-bg px-2.5 ${
-        disabled ? 'border-line opacity-45' : warn ? 'border-accent' : 'border-line focus-within:border-accent-mid'
+      className={`flex h-9 w-[72px] shrink-0 items-center justify-end gap-1 rounded-[10px] border bg-bg px-2.5 ${
+        disabled ? 'border-line opacity-45' : bad ? 'border-danger' : warn ? 'border-accent' : 'border-line focus-within:border-accent-mid'
       }`}
     >
       <input
+        data-sp
         value={value ?? ''}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 4))}
+        onFocus={onFocus}
         disabled={disabled}
         inputMode="numeric"
         placeholder="—"
         aria-label="SP real"
-        className={`w-full min-w-0 bg-transparent text-right font-num text-[15px] font-semibold outline-none placeholder:text-ink-3 ${ok ? '' : ''}`}
+        className="w-full min-w-0 bg-transparent text-right font-num text-[14px] font-semibold outline-none placeholder:text-ink-3"
       />
       <span className="font-num text-[10px] text-ink-3">SP</span>
     </label>
@@ -81,7 +86,7 @@ function Warn({ r, onGo }) {
         <TriangleAlert size={13} className="mt-px shrink-0" />
         <span>
           {list.length} {list.length === 1 ? 'casilla nueva sin número' : 'casillas nuevas sin número'}: {names.slice(0, 4).join(', ')}
-          {names.length > 4 ? '…' : ''}. Actualízalas en el tablero y vuelve a registrar.
+          {names.length > 4 ? '…' : ''}. Actualízalas en el tablero y vuelve a guardar.
         </span>
       </span>
       {first && (
@@ -93,7 +98,7 @@ function Warn({ r, onGo }) {
   )
 }
 
-function kindOf(res, sp, skipped) {
+function kindOf(res, sp, skipped, invalid) {
   if (skipped) return 'skip'
   if (res) {
     if (res.sin_actualizar?.length) return 'warn'
@@ -101,75 +106,107 @@ function kindOf(res, sp, skipped) {
     if (res.guardado) return res.sirve_para_modelo ? 'saved' : 'noS'
     return 'bad'
   }
+  if (invalid) return 'bad'
   return sp != null ? 'ready' : 'idle'
 }
 
-function PlanRow({ w, i, reg, setReg, onGo }) {
+const iconBtn = 'flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-3 hover:text-ink'
+
+/** Una fila del plan: Fila · Col, SP esperado, casilla del SP real, «No disparé» (solo icono) y estado. */
+export function PlanRow({ w, i, reg, setReg, onGo, on, onPick }) {
   const k = keyP(w)
   const skipped = !!reg.skip[k]
   const res = reg.results[k]
-  const kind = kindOf(res, spNum(reg.sp[k]), skipped)
+  const txt = reg.sp[k]
+  const sp = spNum(txt)
+  const invalid = !skipped && !res && hayTexto(txt) && sp == null
+  const kind = kindOf(res, sp, skipped, invalid)
   const locked = skipped || kind === 'saved' || kind === 'dup' || kind === 'noS'
-  const num = kind === 'saved' ? 'bg-success text-[#052e16]' : kind === 'warn' ? 'bg-accent text-[#1A1305]' : skipped ? 'bg-model-strong text-ink-3' : 'bg-model text-model-ink'
+  const num = kind === 'saved' ? 'bg-success text-[#052e16]' : kind === 'warn' ? 'bg-accent text-[#1A1305]' : skipped ? 'bg-model-strong text-ink-3' : on ? 'bg-model text-model-ink' : 'bg-model-strong text-model'
+  const nota =
+    skipped ? 'No disparada · se ignora'
+    : res?.guardado ? `Guardado · esperado ${Math.round(w.sp_esperado)} SP`
+    : res?.duplicado ? `Ya registrado · esperado ${Math.round(w.sp_esperado)} SP`
+    : kind === 'warn' ? `No se guardó · esperado ${Math.round(w.sp_esperado)} SP`
+    : null
   return (
-    <div className={`flex flex-col rounded-xl px-3 py-2.5 ${kind === 'warn' ? 'border border-accent-mid bg-accent-soft/25' : 'border border-transparent'}`}>
-      <div className="flex items-center gap-3">
-        <span className={`flex size-6 shrink-0 items-center justify-center rounded-full font-num text-[11px] font-semibold ${num}`}>{i + 1}</span>
-        <div className={`flex min-w-0 flex-1 flex-col gap-0.5 ${skipped ? 'opacity-50' : ''}`}>
-          <span className="truncate text-sm font-medium">{rcText(w.fila, w.col)}</span>
-          <span className="truncate text-xs text-ink-3">
-            {skipped ? 'No disparada · se ignora' : res?.guardado ? `Guardado · esperado ${Math.round(w.sp_esperado)} SP` : res?.duplicado ? `Ya registrado · esperado ${Math.round(w.sp_esperado)} SP` : kind === 'warn' ? `No se guardó · esperado ${Math.round(w.sp_esperado)} SP` : `Esperado ${Math.round(w.sp_esperado)} SP`}
-          </span>
-        </div>
+    <div className={`flex flex-col rounded-xl border px-2.5 py-1.5 ${kind === 'warn' ? 'border-accent-mid bg-accent-soft/25' : kind === 'bad' && invalid ? 'border-danger/50' : on ? 'border-model bg-model-soft' : 'border-transparent hover:bg-surface-2/60'}`}>
+      <div className="flex items-center gap-2.5">
+        <span className={`flex size-[22px] shrink-0 items-center justify-center rounded-full font-num text-[11px] font-semibold ${num}`}>{i + 1}</span>
+        <button type="button" onClick={() => onPick(w)} aria-pressed={on} className={`flex min-w-0 flex-1 flex-col gap-0.5 text-left ${skipped ? 'opacity-50' : ''}`}>
+          <span className="truncate text-[13px] font-medium">{rcText(w.fila, w.col)}</span>
+          {nota && <span className="truncate text-[11px] text-ink-3">{nota}</span>}
+        </button>
+        <span className={`w-11 shrink-0 text-right font-num text-base font-semibold ${skipped ? 'opacity-50' : ''}`}>{Math.round(w.sp_esperado)}</span>
+        <SpBox
+          value={txt}
+          disabled={locked}
+          warn={kind === 'warn'}
+          bad={invalid}
+          onFocus={() => onPick(w)}
+          onChange={(v) => setReg((r) => ({ ...r, sp: { ...r.sp, [k]: v }, results: { ...r.results, [k]: kind === 'warn' ? undefined : r.results[k] } }))}
+        />
         {skipped ? (
-          <button type="button" onClick={() => setReg((r) => ({ ...r, skip: { ...r.skip, [k]: false } }))} className="flex shrink-0 items-center gap-1 text-xs font-medium text-accent hover:underline">
-            <Undo2 size={13} /> Deshacer
+          <button type="button" title="Deshacer" aria-label="Deshacer" onClick={() => setReg((r) => ({ ...r, skip: { ...r.skip, [k]: false } }))} className={`${iconBtn} text-accent`}>
+            <Undo2 size={14} />
           </button>
         ) : !locked ? (
-          <button type="button" onClick={() => setReg((r) => ({ ...r, skip: { ...r.skip, [k]: true } }))} className="flex shrink-0 items-center gap-1 text-xs text-ink-3 hover:text-ink-2">
-            <Ban size={13} /> No disparé
+          <button type="button" title="No disparé" aria-label="No disparé" onClick={() => setReg((r) => ({ ...r, skip: { ...r.skip, [k]: true } }))} className={iconBtn}>
+            <Ban size={14} />
           </button>
-        ) : null}
-        <SpBox value={reg.sp[k]} disabled={locked} warn={kind === 'warn'} onChange={(v) => setReg((r) => ({ ...r, sp: { ...r.sp, [k]: v }, results: { ...r.results, [k]: kind === 'warn' ? undefined : r.results[k] } }))} />
+        ) : (
+          <span className="size-8 shrink-0" />
+        )}
         <StateIcon kind={kind} />
       </div>
-      {res && (kind === 'warn' ? <div className="pl-9"><Warn r={res} onGo={onGo} /></div> : <div className="pl-9"><Chips r={res} /></div>)}
+      {invalid && <p className="flex items-center gap-1.5 pl-[32px] pt-1 text-[11px] text-danger"><CircleAlert size={12} className="shrink-0" />{RANGO}</p>}
+      {res && (kind === 'warn' ? <div className="pl-[32px]"><Warn r={res} onGo={onGo} /></div> : <div className="pl-[32px]"><Chips r={res} /></div>)}
     </div>
   )
 }
 
-function DetectedRow({ d, n, reg, setReg, onGo }) {
+function DetectedRow({ d, n, reg, setReg, onGo, onPick }) {
   const k = keyD(d)
   const res = reg.results[k]
-  const sp = spNum(reg.sp[k])
-  const kind = kindOf(res, sp, false)
+  const txt = reg.sp[k]
+  const sp = spNum(txt)
+  const invalid = !res && hayTexto(txt) && sp == null
+  const kind = kindOf(res, sp, false, invalid)
   const locked = kind === 'saved' || kind === 'dup' || kind === 'noS'
   const sZero = d.S === 0
   return (
-    <div className={`flex flex-col rounded-xl border px-3 py-2.5 ${kind === 'warn' ? 'border-accent-mid bg-accent-soft/25' : 'border-model/30 bg-model-soft'}`}>
-      <div className="flex items-center gap-3">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-model font-num text-[9px] font-semibold text-model">D{n}</span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <div className={`flex flex-col rounded-xl border px-2.5 py-1.5 ${kind === 'warn' ? 'border-accent-mid bg-accent-soft/25' : 'border-model/30 bg-model-soft'}`}>
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-model font-num text-[9px] font-semibold text-model">D{n}</span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="whitespace-nowrap text-sm font-medium">{rcText(d.fila, d.col)}</span>
-            <span className="rounded-md bg-model-strong px-1.5 py-[2px] text-[10px] font-medium text-model">Detectado en el mapa</span>
+            <span className="whitespace-nowrap text-[13px] font-medium">{rcText(d.fila, d.col)}</span>
+            <span className="rounded-md bg-model-strong px-1.5 py-[2px] text-[10px] font-medium text-model">Detectado</span>
           </div>
-          <span className="text-xs text-ink-3">
+          <span className="text-[11px] text-ink-3">
             S {d.S} · {d.casillas_nuevas} casillas nuevas{d.minas_nuevas ? ` · ${d.minas_nuevas} ${d.minas_nuevas === 1 ? 'mina' : 'minas'}` : ''}
           </span>
         </div>
-        <SpBox value={reg.sp[k]} disabled={locked} warn={kind === 'warn'} onChange={(v) => setReg((r) => ({ ...r, sp: { ...r.sp, [k]: v }, results: { ...r.results, [k]: kind === 'warn' ? undefined : r.results[k] } }))} />
+        <SpBox
+          value={txt}
+          disabled={locked}
+          warn={kind === 'warn'}
+          bad={invalid}
+          onFocus={() => onPick({ fila: d.fila, col: d.col, ventana: d.ventana })}
+          onChange={(v) => setReg((r) => ({ ...r, sp: { ...r.sp, [k]: v }, results: { ...r.results, [k]: kind === 'warn' ? undefined : r.results[k] } }))}
+        />
         <StateIcon kind={kind} />
       </div>
-      {res && (kind === 'warn' ? <div className="pl-9"><Warn r={res} onGo={onGo} /></div> : null)}
+      {invalid && <p className="flex items-center gap-1.5 pl-[32px] pt-1 text-[11px] text-danger"><CircleAlert size={12} className="shrink-0" />{RANGO}</p>}
+      {res && (kind === 'warn' ? <div className="pl-[32px]"><Warn r={res} onGo={onGo} /></div> : null)}
       {res?.solapado_con?.length > 0 && (
-        <p className="flex items-start gap-1.5 pl-9 pt-1.5 text-xs text-ink-3">
+        <p className="flex items-start gap-1.5 pl-[32px] pt-1.5 text-xs text-ink-3">
           <Info size={13} className="mt-px shrink-0" />
           Ventana solapada con {res.solapado_con.map((c) => rcText(c.fila, c.col)).join(', ')}: se guarda, pero no ajusta el modelo.
         </p>
       )}
       {!res?.solapado_con?.length && (sZero || (res && !res.sirve_para_modelo && res.guardado)) && (
-        <p className="flex items-start gap-1.5 pl-9 pt-1.5 text-xs text-ink-3">
+        <p className="flex items-start gap-1.5 pl-[32px] pt-1.5 text-xs text-ink-3">
           <Info size={13} className="mt-px shrink-0" />
           S = 0: se guarda, pero no ajusta el modelo.
         </p>
@@ -181,36 +218,45 @@ function DetectedRow({ d, n, reg, setReg, onGo }) {
 function ExtraRow({ x, reg, setReg }) {
   const k = `e${x.id}`
   const res = reg.results[k]
-  const kind = kindOf(res, spNum(x.sp), false)
+  const sp = spNum(x.sp)
+  const invalid = !res && hayTexto(x.sp) && sp == null
+  const kind = kindOf(res, sp, false, invalid)
   const locked = kind === 'saved' || kind === 'dup' || kind === 'noS'
-  const upd = (patch) => setReg((r) => ({ ...r, extra: r.extra.map((e) => (e.id === x.id ? { ...e, ...patch } : e)), results: { ...r.results, [k]: undefined } }))
-  const field = 'h-[42px] w-0 min-w-0 flex-1 rounded-[10px] border border-line bg-bg px-3 font-num text-[15px] font-semibold outline-none focus:border-accent-mid disabled:opacity-50'
   return (
-    <div className="flex flex-col rounded-xl border border-line bg-bg p-2.5">
-      <div className="flex items-center gap-2">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2"><Pencil size={13} className="text-ink-2" /></span>
-        <label className="flex min-w-0 flex-1 items-center gap-2"><span className="text-[11px] text-ink-3">Fila</span>
-          <input className={field} value={x.fila} disabled={locked} inputMode="numeric" aria-label="Fila" onChange={(e) => upd({ fila: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-        </label>
-        <label className="flex min-w-0 flex-1 items-center gap-2"><span className="text-[11px] text-ink-3">Col</span>
-          <input className={field} value={x.col} disabled={locked} inputMode="numeric" aria-label="Columna" onChange={(e) => upd({ col: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-        </label>
-        <SpBox value={x.sp} disabled={locked} onChange={(v) => upd({ sp: v })} />
-        {locked ? <StateIcon kind={kind} /> : (
-          <button type="button" aria-label="Quitar" onClick={() => setReg((r) => ({ ...r, extra: r.extra.filter((e) => e.id !== x.id) }))} className="flex size-7 shrink-0 items-center justify-center text-ink-3 hover:text-ink">
-            <X size={16} />
-          </button>
+    <div className="flex flex-col rounded-xl border border-line bg-bg px-2.5 py-1.5">
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-surface-2"><Pencil size={11} className="text-ink-2" /></span>
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{rcText(x.fila, x.col)}</span>
+        <SpBox
+          value={x.sp}
+          disabled={locked}
+          bad={invalid}
+          onChange={(v) => setReg((r) => ({ ...r, extra: r.extra.map((e) => (e.id === x.id ? { ...e, sp: v } : e)), results: { ...r.results, [k]: undefined } }))}
+        />
+        {locked ? (
+          <>
+            <span className="size-8 shrink-0" />
+            <StateIcon kind={kind} />
+          </>
+        ) : (
+          <>
+            <button type="button" title="Quitar" aria-label="Quitar" onClick={() => setReg((r) => ({ ...r, extra: r.extra.filter((e) => e.id !== x.id) }))} className={iconBtn}>
+              <X size={14} />
+            </button>
+            <StateIcon kind={kind} />
+          </>
         )}
       </div>
-      {res?.duplicado && <p className="flex items-center gap-1.5 px-1 pt-2 text-xs text-ink-3"><Info size={13} />{rcText(res.fila, res.col)}: ya registrado.</p>}
-      {res && kind === 'warn' && <div className="px-1"><Warn r={res} onGo={() => {}} /></div>}
-      {res?.guardado && <div className="px-1"><Chips r={res} /></div>}
+      {invalid && <p className="flex items-center gap-1.5 pl-[32px] pt-1 text-[11px] text-danger"><CircleAlert size={12} className="shrink-0" />{RANGO}</p>}
+      {res?.duplicado && <p className="flex items-center gap-1.5 pl-[32px] pt-1.5 text-xs text-ink-3"><Info size={13} />{rcText(res.fila, res.col)}: ya registrado.</p>}
+      {res && kind === 'warn' && <div className="pl-[32px]"><Warn r={res} onGo={() => {}} /></div>}
+      {res?.guardado && <div className="pl-[32px]"><Chips r={res} /></div>}
     </div>
   )
 }
 
-/** Pestaña «Registrar»: apunta el SP real de lo que disparaste y deja que el motor reajuste el modelo. */
-export default function Registrar({ plan, retro, reg, setReg, saveShots, afterSave, onGo, pagoSlot, board }) {
+/** Lo que se va a guardar y el guardado en sí. Se usa desde la pestaña «Plan». */
+export function useRegistro({ plan, retro, reg, setReg, saveShots, afterSave, board }) {
   const [saving, setSaving] = useState(false)
   const detected = retro?.retroalimentacion?.sin_registrar
   const fotos = retro?.retroalimentacion?.sin_registrar?.reduce((m, d) => ({ ...m, [d.foto]: d.foto_guardada }), {}) || {}
@@ -235,7 +281,6 @@ export default function Registrar({ plan, retro, reg, setReg, saveShots, afterSa
   const nowKeys = useMemo(() => new Set((detected || []).map(keyD)), [detected])
   const rowsD = Object.values(reg.seen).filter((d) => nowKeys.has(keyD(d)) || reg.results[keyD(d)])
   const groups = [...new Set(rowsD.map((d) => d.foto))].sort((a, b) => a - b)
-  let dn = 0
 
   // lo que se enviaría
   const pending = []
@@ -244,9 +289,9 @@ export default function Registrar({ plan, retro, reg, setReg, saveShots, afterSa
     if (skip) return
     const res = reg.results[key]
     if (res && (res.guardado || res.duplicado)) return
-    if (spText == null || String(spText).trim() === '') return
+    if (!hayTexto(spText)) return
     const sp = spNum(spText)
-    if (sp == null) return problems.push(`${rcText(fila, col)}: el SP debe ser un número entero.`)
+    if (sp == null) return problems.push(`${rcText(fila, col)}: el SP debe ser un número entero entre 0 y ${SP_MAX}.`)
     pending.push({ key, fila, col, sp, foto })
   }
   plan.forEach((w) => add(keyP(w), w.fila, w.col, reg.sp[keyP(w)], 0, reg.skip[keyP(w)]))
@@ -254,14 +299,12 @@ export default function Registrar({ plan, retro, reg, setReg, saveShots, afterSa
   reg.extra.forEach((x) => {
     const f = Number(x.fila)
     const c = Number(x.col)
-    if (!x.fila || !x.col) return x.sp ? problems.push('Añadir disparo: escribe la fila y la columna.') : undefined
     if (!(f >= 1 && f <= board.rows && c >= 1 && c <= board.cols)) return problems.push(`Fila ${x.fila} · Col ${x.col} está fuera del tablero (${board.rows}×${board.cols}).`)
     add(`e${x.id}`, f, c, x.sp, 0, false)
   })
 
-
   const doSave = async () => {
-    if (!pending.length || problems.length) return
+    if (saving || !pending.length || problems.length) return
     setSaving(true)
     setReg((r) => ({ ...r, error: null, summary: null }))
     const results = {}
@@ -302,21 +345,18 @@ export default function Registrar({ plan, retro, reg, setReg, saveShots, afterSa
   }
 
   const fotoLabel = (k) => (k === 0 ? `Desde el último cálculo${fotos[0] ? ` · ${hhmm(fotos[0])}` : ''}` : `Foto base de ${fotos[k] ? hhmm(fotos[k]) : `hace ${k} cálculo${k > 1 ? 's' : ''}`}`)
-  const anyOld = pending.some((p) => p.foto > 0)
-  const warnRows = Object.entries(reg.results).filter(([, r]) => r?.sin_actualizar?.length)
-  const sum = reg.summary
+  return {
+    saving, doSave, pending, problems, rowsD, groups, fotoLabel,
+    anyOld: pending.some((p) => p.foto > 0),
+    warnRows: Object.entries(reg.results).filter(([, r]) => r?.sin_actualizar?.length),
+  }
+}
 
+/** Avisos de arriba: «Guardados…» y «No se pudo guardar». */
+export function Banners({ reg, R }) {
+  const sum = reg.summary
   return (
     <>
-      <div className="grid grid-cols-3 gap-3 text-[11px] leading-snug text-ink-2">
-        {['Dispara en el juego', 'Pon las casillas nuevas en el tablero', 'Escribe el SP'].map((t, i) => (
-          <div key={t} className="flex items-start gap-2">
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-2 font-num text-[10px] text-ink-2">{i + 1}</span>
-            <span>{t}</span>
-          </div>
-        ))}
-      </div>
-
       {sum && (
         <div className="flex items-start gap-3 rounded-xl border border-success/60 bg-success-soft px-3.5 py-3">
           <CircleCheck size={18} className="mt-0.5 shrink-0 text-success" />
@@ -340,71 +380,92 @@ export default function Registrar({ plan, retro, reg, setReg, saveShots, afterSa
                 <span className="text-xs text-ink-2">Lo que escribiste se conserva.</span>
               </div>
             </div>
-            <button type="button" onClick={doSave} disabled={saving || !pending.length} className="flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-line bg-surface-2 px-3 text-xs font-medium hover:brightness-125 disabled:opacity-50">
-              {saving ? <Spinner size={13} /> : null}Reintentar
+            <button type="button" onClick={R.doSave} disabled={R.saving || !R.pending.length} className="flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-line bg-surface-2 px-3 text-xs font-medium hover:brightness-125 disabled:opacity-50">
+              Reintentar
             </button>
           </div>
           <div className="break-words rounded-lg border border-line bg-bg px-3 py-2.5 font-num text-xs text-danger">{reg.error}</div>
         </div>
       )}
-
-      <div className="flex flex-col gap-1 border-t border-line pt-4">
-        <div className="flex items-baseline justify-between gap-3 px-0.5 pb-1.5">
-          <span className="text-[15px] font-semibold">Del plan</span>
-          <span className="text-[11px] text-ink-3">Solo las que disparaste · el resto se ignora</span>
-        </div>
-        {plan.length ? (
-          plan.map((w, i) => <PlanRow key={keyP(w)} w={w} i={i} reg={reg} setReg={setReg} onGo={onGo} />)
-        ) : (
-          <p className="px-1 pb-1 text-[13px] leading-relaxed text-ink-2">
-            No hay un plan calculado en esta sesión. Si disparaste algo, el motor lo detecta en el mapa (abajo) o lo añades a mano.
-          </p>
-        )}
-      </div>
-
-      {rowsD.length > 0 && (
-        <div className="flex flex-col gap-3 border-t border-line pt-4">
-          <div className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-2 text-[15px] font-semibold"><ScanSearch size={16} className="text-model" />Detectados en el mapa</span>
-            <p className="text-xs leading-relaxed text-ink-3">Ventanas abiertas fuera del plan o antes del último cálculo. Su S ya está calculado: solo escribe el SP.</p>
-          </div>
-          {groups.map((g) => (
-            <div key={g} className="flex flex-col gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-medium text-ink-2">{g === 0 ? <History size={13} /> : <Camera size={13} />}{fotoLabel(g)}</span>
-              {rowsD.filter((d) => d.foto === g).map((d) => <DetectedRow key={keyD(d)} d={d} n={++dn} reg={reg} setReg={setReg} onGo={onGo} />)}
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
-        <div className="flex items-baseline justify-between gap-3 px-0.5">
-          <span className="text-[15px] font-semibold">Añadir disparo</span>
-          <span className="text-[11px] text-ink-3">Lo que no está en el plan ni detectado</span>
-        </div>
-        {reg.extra.map((x) => <ExtraRow key={x.id} x={x} reg={reg} setReg={setReg} />)}
-        <button type="button" onClick={() => setReg((r) => ({ ...r, extra: [...r.extra, { id: r.nextId, fila: '', col: '', sp: '' }], nextId: r.nextId + 1 }))} className="flex w-fit items-center gap-1.5 px-1 text-[13px] font-semibold text-accent hover:underline">
-          <Plus size={14} /> Añadir disparo
-        </button>
-      </div>
-
-      {pagoSlot}
-
-      {problems.length > 0 && (
-        <div className="flex flex-col gap-1">
-          {problems.slice(0, 3).map((p) => <p key={p} className="flex items-start gap-1.5 text-xs text-danger"><CircleAlert size={13} className="mt-px shrink-0" />{p}</p>)}
-        </div>
-      )}
-
-      <div className="pointer-events-none sticky -bottom-5 -mx-1 mt-auto flex flex-col gap-2.5 bg-gradient-to-t from-surface from-75% to-transparent px-1 pb-5 pt-4 [&>*]:pointer-events-auto">
-        <Cta icon={Save} onClick={doSave} busy={saving} disabled={!pending.length || problems.length > 0}>
-          {pending.length ? `Guardar ${pending.length} ${pending.length === 1 ? 'disparo' : 'disparos'} y actualizar modelo` : 'Escribe el SP de lo que disparaste'}
-        </Cta>
-        <p className="px-1 text-center text-[11px] leading-snug text-ink-3">
-          {warnRows.length ? `${warnRows.map(([, r]) => rcText(r.fila, r.col)).join(', ')} no se guardó: ordena el tablero y vuelve a guardar. Lo que escribiste se conserva.` : `Las filas sin SP o marcadas como «No disparé» se ignoran.${anyOld ? ' Los de una foto base anterior se registran contra esa foto.' : ''}`}
-        </p>
-      </div>
     </>
+  )
+}
+
+/** «Detectados en el mapa»: ventanas abiertas fuera del plan o antes del último cálculo. */
+export function Detectados({ R, reg, setReg, onGo, onPick }) {
+  if (!R.rowsD.length) return null
+  let dn = 0
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <div className="flex flex-col gap-1.5">
+        <span className="flex items-center gap-2 text-[15px] font-semibold"><ScanSearch size={16} className="text-model" />Detectados en el mapa</span>
+        <p className="text-xs leading-relaxed text-ink-3">Casillas nuevas que no eran del plan. Su S ya está calculado: solo escribe el SP.</p>
+      </div>
+      {R.groups.map((g) => (
+        <div key={g} className="flex flex-col gap-1.5">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-ink-2">{g === 0 ? <History size={13} /> : <Camera size={13} />}{R.fotoLabel(g)}</span>
+          {R.rowsD.filter((d) => d.foto === g).map((d) => <DetectedRow key={keyD(d)} d={d} n={++dn} reg={reg} setReg={setReg} onGo={onGo} onPick={onPick} />)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** «Añadir disparo (manual)»: fila, columna y SP; lo añadido queda en la lista de abajo. */
+export function Manual({ reg, setReg, board }) {
+  const [f, setF] = useState({ fila: '', col: '', sp: '' })
+  const [err, setErr] = useState(null)
+  const campo = 'h-9 w-0 min-w-0 flex-1 rounded-[10px] border border-line bg-bg px-2.5 text-right font-num text-[14px] font-semibold outline-none placeholder:text-ink-3 focus:border-accent-mid'
+  const upd = (k, v, n) => {
+    setErr(null)
+    setF((x) => ({ ...x, [k]: v.replace(/\D/g, '').slice(0, n) }))
+  }
+  const add = () => {
+    const fila = Number(f.fila)
+    const col = Number(f.col)
+    if (!f.fila || !f.col) return setErr('Añadir disparo: escribe la fila y la columna.')
+    if (!(fila >= 1 && fila <= board.rows && col >= 1 && col <= board.cols)) return setErr(`Fila ${f.fila} · Col ${f.col} está fuera del tablero (${board.rows}×${board.cols}).`)
+    if (hayTexto(f.sp) && spNum(f.sp) == null) return setErr(RANGO)
+    setReg((r) => ({ ...r, extra: [...r.extra, { id: r.nextId, fila: String(fila), col: String(col), sp: f.sp }], nextId: r.nextId + 1 }))
+    setF({ fila: '', col: '', sp: '' })
+    setErr(null)
+  }
+  const onKey = (e) => {
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault()
+      e.stopPropagation()
+      add()
+    }
+  }
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <div className="flex items-baseline justify-between gap-3 px-0.5">
+        <span className="text-[15px] font-semibold">Añadir disparo (manual)</span>
+        <span className="text-[11px] text-ink-3">Lo que no está en el plan ni detectado</span>
+      </div>
+      {reg.extra.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          {reg.extra.map((x) => <ExtraRow key={x.id} x={x} reg={reg} setReg={setReg} />)}
+        </div>
+      )}
+      <div className="flex flex-col gap-2 rounded-xl border border-line bg-bg p-2.5" onKeyDown={onKey}>
+        <div className="flex items-center gap-2">
+          <label className="flex min-w-0 flex-1 items-center gap-1.5"><span className="text-[11px] text-ink-3">Fila</span>
+            <input className={campo} value={f.fila} inputMode="numeric" placeholder="—" aria-label="Fila" onChange={(e) => upd('fila', e.target.value, 3)} />
+          </label>
+          <label className="flex min-w-0 flex-1 items-center gap-1.5"><span className="text-[11px] text-ink-3">Col</span>
+            <input className={campo} value={f.col} inputMode="numeric" placeholder="—" aria-label="Columna" onChange={(e) => upd('col', e.target.value, 3)} />
+          </label>
+          <label className="flex min-w-0 flex-1 items-center gap-1.5"><span className="text-[11px] text-ink-3">SP real</span>
+            <input className={campo} value={f.sp} inputMode="numeric" placeholder="—" aria-label="SP real" onChange={(e) => upd('sp', e.target.value, 4)} />
+          </label>
+          <button type="button" onClick={add} className="flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-line bg-surface-2 px-3 text-xs font-semibold text-accent hover:brightness-125">
+            <Plus size={14} /> Añadir
+          </button>
+        </div>
+        {err && <p className="flex items-center gap-1.5 text-xs text-danger"><CircleAlert size={13} className="shrink-0" />{err}</p>}
+      </div>
+    </div>
   )
 }
 

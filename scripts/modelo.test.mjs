@@ -1,6 +1,6 @@
 // Cliente del motor local: seguridad del token y lectura de historiales.
 import assert from 'node:assert/strict'
-import { ApiError, call, cleanServer, cleanToken, isLocalServer, parseCsv, tokenLooksValid } from '../src/lib/modelo.js'
+import { ApiError, call, cleanServer, cleanToken, isLocalServer, parseCsv, spNum, tokenLooksValid } from '../src/lib/modelo.js'
 
 // el token solo viaja a esta máquina
 assert.ok(isLocalServer('http://127.0.0.1:8787'))
@@ -60,5 +60,11 @@ assert.deepEqual(rows[0], { fecha: '2026-10-22', mapa: '5', fila: '8', col: '2',
 assert.equal(rows[1].nota, 'a, b')
 assert.deepEqual(parseCsv(''), [])
 assert.deepEqual(parseCsv('solo,cabecera'), [])
+
+// SP real: entero de 0 a 400
+assert.equal(spNum('0'), 0)
+assert.equal(spNum(' 400 '), 400)
+assert.equal(spNum('87'), 87)
+for (const bad of ['', '  ', '401', '1220', '-5', '8.5', 'abc', null, undefined]) assert.equal(spNum(bad), null, String(bad))
 
 console.log('OK modelo')

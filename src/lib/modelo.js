@@ -129,6 +129,14 @@ export const hhmm = (iso) => {
 }
 export const hhmmss = (d) => d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 
+/** SP real máximo que acepta el registro (el motor valida lo mismo: 0–400). */
+export const SP_MAX = 400
+/** SP escrito → número entero 0–400, o null si está vacío o no vale. */
+export const spNum = (s) => {
+  const t = String(s ?? '').trim()
+  return /^\d{1,3}$/.test(t) && Number(t) <= SP_MAX ? Number(t) : null
+}
+
 /** "Filas 5–7 · Col 7–9" de una ventana de la API (1-index). */
 export const windowText = (w) => (w ? `Filas ${w.f0}–${w.f1} · Col ${w.c0}–${w.c1}` : '')
 
