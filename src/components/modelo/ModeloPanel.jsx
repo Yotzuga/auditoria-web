@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Crosshair, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useModelo } from '../../lib/useModelo'
 import { hhmm } from '../../lib/modelo'
+import { revisar } from '../../lib/reglas'
 import { MotorApagado, PideToken } from './Estado'
 import Revisar from './Revisar'
 import Plan from './Plan'
@@ -80,9 +81,12 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     if (active && status === 'ok' && tab === 'Resumen') doResumen()
   }, [active, status, tab, doResumen])
 
+  // "#" con un único hueco: aviso suave que se calcula aquí mismo con el tablero (no depende del motor)
+  const huecos = useMemo(() => revisar(map).issues.filter((i) => i.rule === 'HASH-UN-HUECO'), [map])
+
   const modeloObj = lastRetro || lastRank?.modelo
   const retro = lastRetro?.retroalimentacion
-  // el neto y demás totales: «general» (Ranking) cuenta todos los mapas; «mapa» (Plan) solo este
+  // el «Modelo de pago» general (todos los mapas) vive en Ranking; lo de este mapa se ve en la tarjeta de neto del Plan
   const pago = (
     <Pago
       modelo={modeloObj}
@@ -94,17 +98,6 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
         if (d && d.ok !== false) m.doRetro()
         return d
       }}
-    />
-  )
-  const pagoMapa = (
-    <Pago
-      scope="mapa"
-      modelo={modeloObj}
-      calibracion={retro?.calibracion}
-      disparos={retro?.disparos_mapa}
-      mapaNombre={map.name}
-      motor={lastRank?.motor}
-      actualizado={rev?.analizado ? hhmm(rev.analizado) : null}
     />
   )
 
@@ -185,7 +178,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
 
             {(tab === 'Revisar' || tab === 'Plan') && <Completar completar={completar} />}
 
-            {tab === 'Revisar' && (rev ? <Revisar d={rev} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} /> : m.lastRevisa && <Revisar d={m.lastRevisa} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} />)}
+            {tab === 'Revisar' && (rev ? <Revisar d={rev} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} huecos={huecos} /> : m.lastRevisa && <Revisar d={m.lastRevisa} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} huecos={huecos} />)}
 
             {tab === 'Ranking' && <StatusStrip revisa={rev || m.lastRevisa} rank={lastRank} onGo={onGo} />}
 
@@ -201,7 +194,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
                 focus={focus}
                 onFocus={onFocus}
                 onTab={setTab}
-                pagoSlot={pagoMapa}
+                mapaNombre={map.name}
                 registro={{
                   retro: lastRetro,
                   reg,

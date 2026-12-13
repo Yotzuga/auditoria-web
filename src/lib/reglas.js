@@ -13,6 +13,9 @@
 //  MINAS-FALTAN  (solo aquí, aviso suave: no cuenta en el contador ni marca la casilla) un número cuyas minas restantes
 //                son tantas como casillas posibles que le quedan: todas son mina y falta marcarlas. En el motor
 //                local equivale a «MINAS SEGURAS aún sin marcar» de la pantalla Revisar.
+//  HASH-UN-HUECO  (solo aquí, aviso suave) "#" sin ninguna mina confirmada alrededor y con un único hueco posible (casilla vacía):
+//                 el motor deducirá que ahí hay mina. Suele ser una deducción válida, pero también es lo que pasa cuando
+//                 el "#" en realidad era un "–" (cero). Avisa para que lo confirmes; no bloquea nada.
 //  TOTAL     más minas marcadas (x + X) que el total del mapa
 
 const K = (r, c) => `${r},${c}`
@@ -84,6 +87,8 @@ export function revisar(map) {
       if (k === 'P' || k === 'M') continue // vacías, posibles minas y minas no son pistas
       let m = 0
       let pot = 0
+      let hr = -1 // último hueco posible visto (solo vale si pot === 1)
+      let hc = -1
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
           if (!dr && !dc) continue
@@ -92,7 +97,11 @@ export function revisar(map) {
           if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue
           const q = cls[rr][cc]
           if (q === 'M') m++
-          else if (q === 'P') pot++
+          else if (q === 'P') {
+            pot++
+            hr = rr
+            hc = cc
+          }
         }
       }
       const cell = cells[K(r, c)]
@@ -130,6 +139,15 @@ export function revisar(map) {
       }
       if (k === 'H' && m === 0 && pot === 0) {
         add('ANOM#', r, c, '"#" sin salida', 'Es un número seguro, pero sus 8 vecinos ya están resueltos y ninguno es mina.')
+      }
+      // el único hueco ya marcado como "r" no se avisa: ya decidiste que es mina
+      if (k === 'H' && m === 0 && pot === 1 && cells[K(hr, hc)]?.t !== 'O') {
+        add(
+          'HASH-UN-HUECO', r, c, '"#" con un único hueco',
+          `${nombre(r, c)} es "#", así que necesita una mina y su único hueco es ${nombre(hr, hc)}. Si en realidad es cero, ponle "–" blanco.`,
+          undefined, true,
+        )
+        issues[issues.length - 1].hueco = { r: hr, c: hc }
       }
       if ((k === 'Z' || k === 'W') && m > 0) {
         add('CERO-MINA', r, c, 'Cero con mina alrededor', `Un cero no puede tener minas a su lado y tiene ${m}.`)

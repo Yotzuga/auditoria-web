@@ -1,6 +1,6 @@
 import { CircleAlert, Crosshair, ListChecks, Minus, MousePointerClick, OctagonAlert, Plus, RefreshCw, Save, TrendingUp } from 'lucide-react'
 import { Cta, Empty, Note, Spinner, card, rcText } from './ui'
-import { Banners, Detectados, Manual, PlanRow, useRegistro } from './Registrar'
+import { Banners, Detectados, Manual, PlanRow, keyP, useRegistro } from './Registrar'
 
 function Stale({ onRecalc, busy }) {
   return (
@@ -32,6 +32,67 @@ function Parar({ p }) {
   )
 }
 
+const sg = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : '0')
+const tono = (v) => (v >= 0 ? 'text-success' : 'text-danger')
+
+/**
+ * Neto del plan (SP esperado − 100 por disparo). «Planeado» se recalcula al marcar filas como «No disparé»; tras guardar aparece
+ * «Real» (lo que de verdad dejaron los disparos guardados). Debajo, lo acumulado en todo este mapa (viene del motor y se refresca al guardar).
+ */
+function NetoPlan({ plan, reg, neto, mapa, mapaNombre }) {
+  const activos = plan.filter((w) => !reg.skip[keyP(w)])
+  const sin = plan.length - activos.length
+  // sin filas descartadas se usa el neto del motor tal cual; con descartadas se recalcula con lo que queda
+  const planeado = sin === 0 ? neto : Math.round(activos.reduce((s, w) => s + (w.sp_esperado - 100), 0))
+  // real: lo guardado en esta hoja (plan, detectados y manuales); no cuentan los duplicados ni los que quedaron con aviso
+  const guardados = Object.values(reg.results).filter((x) => x?.guardado && !x.duplicado && !x.sin_actualizar?.length && Number.isFinite(x.sp))
+  const real = guardados.length ? guardados.reduce((s, x) => s + (x.sp - 100), 0) : null
+  const verPlan = plan.length > 0
+  const verMapa = mapa?.total > 0
+  if (!verPlan && !verMapa) return null
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-accent-mid bg-accent-soft/40 px-4 py-3.5">
+      {verPlan && (
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-[13px] font-semibold">Neto esperado del plan</span>
+            <span className="text-[11px] text-ink-3">
+              {activos.length} {activos.length === 1 ? 'disparo' : 'disparos'} × 100 SP{sin > 0 ? ` · ${sin} sin disparar` : ''}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-stretch gap-3.5">
+            <div className="flex flex-col items-end gap-0.5">
+              <span className="text-[10px] text-ink-3">Planeado</span>
+              <span className="flex items-baseline gap-1.5">
+                {sin > 0 && neto !== planeado && <span className="font-num text-xs text-ink-3 line-through">{sg(neto)}</span>}
+                <span className="font-num text-[17px] font-semibold text-accent">{sg(planeado)} SP</span>
+              </span>
+            </div>
+            {real != null && (
+              <>
+                <span className="w-px self-stretch bg-line" />
+                <div className="flex flex-col items-end gap-0.5">
+                  <span className="text-[10px] text-ink-3">Real ({guardados.length} {guardados.length === 1 ? 'guardado' : 'guardados'})</span>
+                  <span className={`font-num text-[17px] font-semibold ${tono(real)}`}>{sg(real)} SP</span>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {verMapa && (
+        <div className={`flex items-baseline justify-between gap-3 text-xs ${verPlan ? 'border-t border-accent-mid/50 pt-2.5' : ''}`}>
+          <span className="text-ink-2">
+            En {mapaNombre || 'este mapa'} · <span className="font-num">{mapa.total}</span> {mapa.total === 1 ? 'disparo' : 'disparos'}
+            {mapa.promedio_sp != null && <span className="text-ink-3"> · prom. <span className="font-num">{Math.round(mapa.promedio_sp)}</span> SP</span>}
+          </span>
+          <span className={`font-num text-[15px] font-semibold ${tono(mapa.neto_sp ?? 0)}`}>{sg(mapa.neto_sp ?? 0)} SP</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Umbral({ value, onChange }) {
   return (
     <div className="flex items-center gap-1 rounded-[10px] border border-line bg-bg p-1">
@@ -47,13 +108,13 @@ function Umbral({ value, onChange }) {
 }
 
 /** Pestaña «Plan»: los disparos sin solapes, con su SP real para registrarlos ahí mismo (Enter: siguiente · Ctrl Enter: guardar). */
-export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canCalc, focus, onFocus, onTab, pagoSlot, registro }) {
+export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canCalc, focus, onFocus, onTab, mapaNombre, registro }) {
   const R = useRegistro({ ...registro, plan: rank?.plan || [] })
   const { reg, setReg, onGo, board } = registro
   const plan = rank?.plan || []
   const porUbicar = rank?.motor?.minas_por_ubicar
-  const sig = rank?.siguiente_fuera_del_plan
-  const neto = rank?.neto_plan
+  const neto = rank?.neto_plan ?? 0
+  const mapa = registro.retro?.retroalimentacion?.disparos_mapa
   const changed = rank && umbral !== rank.umbral
   const pick = (w) => onFocus(w)
 
@@ -103,6 +164,7 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
         <>
           {stale && <Stale onRecalc={onCalc} busy={calc} />}
           <Parar p={rank.parar} />
+          <NetoPlan plan={plan} reg={reg} neto={neto} mapa={mapa} mapaNombre={mapaNombre} />
           {soloClics ? (
             <Empty icon={MousePointerClick} title="No quedan minas por ubicar: solo clics gratis" text="Todas las minas del mapa ya están identificadas. Abre las casillas seguras sin gastar dinamita.">
               <button type="button" onClick={() => onTab('Revisar')} className="mt-1 flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface-2 px-4 text-[13px] font-medium hover:brightness-125">
@@ -150,27 +212,9 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
       <Detectados R={R} reg={reg} setReg={setReg} onGo={onGo} onPick={pick} />
       <Manual reg={reg} setReg={setReg} board={board} />
 
-      {rank && plan.length > 0 && (
-        <div className="flex flex-col gap-2 border-t border-line pt-3.5 text-[13px]">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-ink-2">Neto esperado del plan</span>
-            <span className="flex items-baseline gap-3">
-              <span className="text-xs text-ink-3">{plan.length} × 100 SP de dinamita</span>
-              <span className={`font-num text-[15px] font-semibold ${neto >= 0 ? 'text-success' : 'text-danger'}`}>{neto >= 0 ? '+' : '−'}{Math.abs(neto)} SP</span>
-            </span>
-          </div>
-          {sig && (
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-ink-2">Siguiente mejor fuera del plan</span>
-              <span className="font-num text-[13px] font-semibold">{rcText(sig.fila, sig.col)} · ~{Math.round(sig.sp_esperado)}</span>
-            </div>
-          )}
-        </div>
-      )}
       {rank?.motor?.convergio === false && (
         <Note>El muestreo no convergió del todo (R-hat {rank.motor.rhat_max}, ESS {Math.round(rank.motor.ess_min)}): trata las probabilidades con cuidado o repite el cálculo.</Note>
       )}
-      {pagoSlot}
 
       {R.problems.length > 0 && (
         <div className="flex flex-col gap-1">

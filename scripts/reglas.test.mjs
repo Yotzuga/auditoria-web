@@ -12,7 +12,9 @@ const mapa = (tablero, minas = 9) => {
     }),
   ).maps[0]
 }
-const reglas = (m) => revisar(m).issues.map((i) => `${i.rule}@${i.r},${i.c}`).sort()
+const todas = (m) => revisar(m).issues.map((i) => `${i.rule}@${i.r},${i.c}`).sort()
+// 'w' (#) sirve de relleno en muchos tableros de prueba: HASH-UN-HUECO (aviso suave) se prueba aparte
+const reglas = (m) => todas(m).filter((x) => !x.startsWith('HASH-UN-HUECO'))
 
 // tablero coherente: sin avisos
 assert.deepEqual(reglas(mapa(['1 x', '1 1'], 1)), [])
@@ -55,8 +57,8 @@ assert.deepEqual(reglas(mapa(['0 . . r', '. . . .', '. . . .'], 3)), []) // lejo
 assert.match(revisar(mapa(['0 r . .', '. . . .', '. . . .'], 3)).issues[0].detail, /Fila 1 · Columna 1 es un cero/)
 // MINAS-FALTAN: aviso suave (no cuenta ni pinta la casilla). 'w' = relleno resuelto que no es pista ni mina
 const mf5 = revisar(mapa(['1 . w', 'w w w'], 3)) // el 1 solo tiene una casilla posible: es mina
-assert.deepEqual(mf5.issues.map((i) => `${i.rule}@${i.r},${i.c}`), ['MINAS-FALTAN@0,0'])
-assert.equal(mf5.issues[0].soft, true)
+assert.deepEqual(mf5.issues.filter((i) => i.rule === 'MINAS-FALTAN').map((i) => `${i.rule}@${i.r},${i.c}`), ['MINAS-FALTAN@0,0'])
+assert.equal(mf5.issues.find((i) => i.rule === 'MINAS-FALTAN').soft, true)
 assert.equal(mf5.count, 0)
 assert.equal(mf5.cells.size, 0)
 assert.deepEqual(reglas(mapa(['. 1 .', 'w w w'], 3)), []) // dos posibles para una mina: no se puede decidir
@@ -64,6 +66,20 @@ assert.deepEqual(reglas(mapa(['1 r w', 'w w w'], 3)), []) // ya está marcada co
 assert.deepEqual(reglas(mapa(['. 2 r', 'w w w'], 3)), ['MINAS-FALTAN@0,1']) // una vacía y una r: falta marcar la vacía
 assert.deepEqual(reglas(mapa(['x 2 . w', 'w w w w'], 3)), ['MINAS-FALTAN@0,1']) // cuenta las minas ya marcadas
 assert.deepEqual(reglas(mapa(['x 1 . w', 'w w w w'], 3)), []) // ya tiene todas sus minas (completo): nada que marcar
+// HASH-UN-HUECO: aviso suave, "#" sin mina alrededor y con un único hueco posible (casilla vacía)
+const hh = revisar(mapa(['w .', '0 0'], 1))
+assert.deepEqual(hh.issues.map((i) => `${i.rule}@${i.r},${i.c}`), ['HASH-UN-HUECO@0,0'])
+assert.equal(hh.issues[0].soft, true)
+assert.deepEqual(hh.issues[0].hueco, { r: 0, c: 1 })
+assert.match(hh.issues[0].detail, /Fila 1 · Columna 1 es "#".*Fila 1 · Columna 2/)
+assert.equal(hh.count, 0) // no cuenta como inconsistencia
+assert.equal(hh.cells.size, 0) // ni pinta la casilla
+const hueco = (m) => todas(m).filter((x) => x.startsWith('HASH-UN-HUECO'))
+assert.deepEqual(hueco(mapa(['w r', '0 0'], 1)), []) // el hueco ya es r: ya lo decidiste
+assert.deepEqual(hueco(mapa(['w x', '0 0'], 1)), []) // ya tiene su mina
+assert.deepEqual(hueco(mapa(['w .', '. 0'], 1)), []) // dos huecos: no se puede decidir
+assert.deepEqual(hueco(mapa(['w 0', '0 0'], 1)), []) // sin hueco: es ANOM#, no el aviso suave
+assert.deepEqual(hueco(mapa(['k2 .', '0 0'], 1)), []) // un número conocido no usa esta regla
 // TOTAL: más minas marcadas que el total (x + X)
 const total = revisar(mapa(['x X x'], 2))
 assert.deepEqual(total.issues.map((i) => i.rule), ['TOTAL'])

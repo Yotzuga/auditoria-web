@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleDashed, Crosshair, Info, Lightbulb, Lock, MousePointerClick, X } from 'lucide-react'
+import { ArrowRight, Check, CircleDashed, Crosshair, Info, Lightbulb, Lock, MousePointerClick, TriangleAlert, X } from 'lucide-react'
 import CellGlyph from '../CellGlyph'
 import { Cta, Note, card, rcText } from './ui'
 
@@ -225,8 +225,40 @@ function Cells({ title, hint, cells, tone, onGo, icon: Icon }) {
   )
 }
 
+/** "#" que solo tienen un hueco posible: la mina de ese hueco depende de que el "#" esté bien puesto (aviso suave de reglas.js). */
+function Huecos({ list, onGo }) {
+  if (!list?.length) return null
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-accent-mid bg-accent-soft/30 p-4">
+      <div className="flex items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft">
+          <TriangleAlert size={16} className="text-accent" />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-sm font-semibold">«#» con un único hueco <span className="font-num text-ink-2">{list.length}</span></span>
+          <span className="text-xs leading-snug text-ink-2">Por cada uno, el motor deduce una mina en su hueco. Si el «#» en realidad era un cero, ponle «–» blanco y esa mina desaparece.</span>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {list.map((i) => (
+          <button
+            key={i.id}
+            type="button"
+            onClick={() => onGo({ r: i.r, c: i.c })}
+            className="flex h-8 items-center gap-2 rounded-md border border-accent px-2.5 text-left font-num text-xs text-accent hover:bg-accent-soft"
+          >
+            {rcText(i.r + 1, i.c + 1)}
+            <ArrowRight size={12} />
+            hueco {rcText(i.hueco.r + 1, i.hueco.c + 1)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Pestaña «Revisar». `onPlan` calcula el plan; se bloquea con inconsistencias. */
-export default function Revisar({ d, onGo, onPlan, planning }) {
+export default function Revisar({ d, onGo, onPlan, planning, huecos }) {
   if (!d) return null
   const bad = d.inconsistencias || []
   const blocked = bad.length > 0
@@ -239,6 +271,7 @@ export default function Revisar({ d, onGo, onPlan, planning }) {
       <Hipotesis list={d.hipotesis} onGo={onGo} vacio={(blocked || noFeas) && Array.isArray(d.hipotesis)} />
       <Cells title="Casillas seguras" hint="clic gratis" cells={d.casillas_seguras} tone="ok" onGo={onGo} icon={MousePointerClick} />
       <Cells title="Minas deducidas" hint="ponles x" cells={d.minas_seguras} tone="accent" onGo={onGo} icon={Crosshair} />
+      <Huecos list={huecos} onGo={onGo} />
       {d.blancos_no_cero?.length > 0 && (
         <div className={`${card} flex flex-col gap-3 p-4`}>
           <span className="text-sm font-semibold">Blancos que no pueden ser cero <span className="font-num text-ink-2">{d.blancos_no_cero.length}</span></span>
