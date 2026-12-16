@@ -43,8 +43,23 @@ export const estadoMapa = (ident, map) => {
 /** Solo los disparos de un mapa vinculado se dibujan. */
 export const mismoMapa = (ident, map) => estadoMapa(ident, map) === 'ok'
 
-/** Casilla que devuelve el juego → casilla del tablero: cero revelado, número revelado o mina revelada lisa (sin recompensa). */
-export const celdaDeJuego = (c) => (c.mina ? { t: 'X' } : c.v === 0 ? { t: 'zero' } : { t: 'num', v: c.v })
+/**
+ * Lo que el juego llama «rewardKind» de una mina → la recompensa de Auditoría (la de la ventana Recompensas).
+ * El SP y el polvo (esencias) están fusionados en «Variado». Un tipo desconocido no se inventa: la mina queda sin recompensa
+ * (la eliges tú con el selector, como siempre).
+ */
+const RECOMPENSA = { plinko: 'plinko', mines: 'mines', gacha: 'gachas', polvo: 'variado', sp: 'variado' }
+export const recompensaDeJuego = (premio) => {
+  const p = norm(premio)
+  return p.startsWith('card') ? 'cartas' : RECOMPENSA[p] || null
+}
+
+/** Casilla que devuelve el juego → casilla del tablero: cero revelado, número revelado o mina revelada (con su recompensa si es conocida). */
+export const celdaDeJuego = (c) => {
+  if (!c.mina) return c.v === 0 ? { t: 'zero' } : { t: 'num', v: c.v }
+  const reward = recompensaDeJuego(c.premio)
+  return reward ? { t: 'X', reward } : { t: 'X' }
+}
 
 /** Los cambios de tablero que produce un disparo: [{ r, c, cell }] con r/c desde 0. */
 export const celdasDeDisparo = (p) => p.celdas.map((c) => ({ r: c.fila - 1, c: c.col - 1, cell: celdaDeJuego(c) }))

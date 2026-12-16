@@ -1,6 +1,6 @@
 // Pruebas del Modo script (lo puro): identidad del mapa, casillas del juego → tablero, resumen de aprobación y rechazo.
 import assert from 'node:assert/strict'
-import { celdaDeJuego, celdasDeDisparo, cambiosParaRechazar, estadoMapa, filasSinDisparar, mismoMapa, resumenJuego } from '../src/lib/juego.js'
+import { recompensaDeJuego, celdaDeJuego, celdasDeDisparo, cambiosParaRechazar, estadoMapa, filasSinDisparar, mismoMapa, resumenJuego } from '../src/lib/juego.js'
 
 const map = { rows: 22, cols: 20, mines: 78, name: 'Mp64' }
 
@@ -20,11 +20,21 @@ assert.equal(mismoMapa(null, map), false)
 // --- casillas del juego → tablero: solo lo disparado, minas lisas (sin recompensa) ---
 assert.deepEqual(celdaDeJuego({ v: 0, mina: false }), { t: 'zero' })
 assert.deepEqual(celdaDeJuego({ v: 3, mina: false }), { t: 'num', v: 3 })
-assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'plinko' }), { t: 'X' })
+// la recompensa de cada mina viene del juego (SP y polvo/esencias = «Variado»); lo desconocido queda sin recompensa
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'plinko' }), { t: 'X', reward: 'plinko' })
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'mines' }), { t: 'X', reward: 'mines' })
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'gacha' }), { t: 'X', reward: 'gachas' })
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'card' }), { t: 'X', reward: 'cartas' })
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'cardA' }), { t: 'X', reward: 'cartas' })
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'sp' }), { t: 'X', reward: 'variado' })
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'polvo' }), { t: 'X', reward: 'variado' })
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'algo-nuevo' }), { t: 'X' })
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true }), { t: 'X' })
+assert.equal(recompensaDeJuego(''), null)
 const disparo = (id, fila, col, celdas, SP = 80) => ({ id, fila, col, SP, celdas })
 const d1 = disparo('a', 7, 5, [{ fila: 6, col: 4, v: 9, mina: true, premio: 'sp' }, { fila: 6, col: 5, v: 3, mina: false }, { fila: 7, col: 5, v: 0, mina: false }])
 assert.deepEqual(celdasDeDisparo(d1), [
-  { r: 5, c: 3, cell: { t: 'X' } }, // fila/col del motor (desde 1) → r/c del tablero (desde 0)
+  { r: 5, c: 3, cell: { t: 'X', reward: 'variado' } }, // fila/col del motor (desde 1) → r/c del tablero (desde 0)
   { r: 5, c: 4, cell: { t: 'num', v: 3 } },
   { r: 6, c: 4, cell: { t: 'zero' } },
 ])
