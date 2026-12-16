@@ -24,6 +24,32 @@ const write = (k, v) => {
   }
 }
 
+// El plan calculado (respuesta de /rankea) se recuerda por mapa: si la pestaña se recarga, sigue ahí (el motor ya lo tiene guardado).
+const PLAN_KEY = 'auditoria.modelo.plan'
+const PLAN_MAX_MAPAS = 6
+const PLAN_MAX_BYTES = 600_000
+export const savePlan = (mapId, d, key) => {
+  try {
+    const todo = JSON.parse(read(PLAN_KEY) || '{}')
+    const ultimo = Math.max(0, ...Object.values(todo).map((x) => Number(x?.t) || 0))
+    todo[String(mapId)] = { d, key, t: Math.max(Date.now(), ultimo + 1) } // siempre más nuevo que los demás, aunque sea el mismo milisegundo
+    const ids = Object.keys(todo).sort((a, b) => todo[b].t - todo[a].t)
+    ids.slice(PLAN_MAX_MAPAS).forEach((i) => delete todo[i])
+    const txt = JSON.stringify(todo)
+    if (txt.length <= PLAN_MAX_BYTES) write(PLAN_KEY, txt)
+  } catch {
+    /* sin almacenamiento o demasiado grande: el plan queda solo en esta sesión */
+  }
+}
+export const loadPlan = (mapId) => {
+  try {
+    const x = JSON.parse(read(PLAN_KEY) || '{}')[String(mapId)]
+    return x && x.d && typeof x.key === 'string' ? { d: x.d, key: x.key } : null
+  } catch {
+    return null
+  }
+}
+
 export const loadServer = () => read(KEY) || DEFAULT_SERVER
 export const saveServer = (url) => write(KEY, url)
 export const loadToken = () => read(TOKEN_KEY)

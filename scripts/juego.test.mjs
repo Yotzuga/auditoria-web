@@ -51,4 +51,18 @@ assert.deepEqual(cambiosParaRechazar([d1, d2], antes), [
 ])
 assert.deepEqual(cambiosParaRechazar([d1], {}), []) // sin registro previo no se inventa nada
 
+// --- el plan calculado sobrevive a recargar la pestaña (se guarda por mapa; los 6 más recientes) ---
+const almacen = new Map()
+globalThis.localStorage = { getItem: (k) => (almacen.has(k) ? almacen.get(k) : null), setItem: (k, v) => almacen.set(k, String(v)), removeItem: (k) => almacen.delete(k) }
+const { savePlan, loadPlan } = await import('../src/lib/modelo.js')
+assert.equal(loadPlan('m1'), null)
+savePlan('m1', { plan: [{ fila: 3, col: 11 }], analizado: 'T' }, 'clave-a')
+assert.deepEqual(loadPlan('m1'), { d: { plan: [{ fila: 3, col: 11 }], analizado: 'T' }, key: 'clave-a' })
+assert.equal(loadPlan('m2'), null) // cada mapa tiene el suyo
+for (let i = 2; i <= 8; i++) savePlan(`m${i}`, { plan: [] }, `k${i}`)
+assert.equal(loadPlan('m1'), null) // solo se guardan los más recientes
+assert.ok(loadPlan('m8'))
+almacen.set('auditoria.modelo.plan', '{no es json')
+assert.equal(loadPlan('m8'), null) // un valor roto no rompe nada
+
 console.log('juego.test.mjs OK')

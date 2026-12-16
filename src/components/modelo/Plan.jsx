@@ -136,9 +136,7 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
     return e ? `e${e.id}` : null
   }
   const sinClave = shots.filter((s) => !claveDe(s)).length
-  const bloqueo = !rank
-    ? 'Sin plan guardado no se puede aprobar: rechaza, calcula el plan y vuelve a disparar.'
-    : sinClave
+  const bloqueo = sinClave
     ? `Esperando que el motor detecte ${sinClave} ${sinClave === 1 ? 'disparo' : 'disparos'}…`
     : R.problems.length
       ? 'Revisa el SP marcado en rojo antes de aprobar.'
