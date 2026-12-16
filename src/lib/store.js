@@ -22,7 +22,25 @@ function newMap(id, name, cols, rows, mines) {
   return { id, name, cols, rows, mines, cells: {}, createdAt: Date.now(), updatedAt: Date.now() }
 }
 
-const nextId = (maps) => String(Math.max(0, ...maps.map((m) => Number(m.id))) + 1)
+// Un id de mapa no se reutiliza nunca, ni aunque borres el último: el motor guarda por id la foto base, el plan y los disparos
+// (data/base_<id>.json, disparos.csv…). Si un mapa nuevo heredara el id de uno borrado, heredaría también todo eso.
+const LS_MAXID = 'auditoria.maxid'
+const maxIdVisto = () => {
+  try {
+    return Number(localStorage.getItem(LS_MAXID)) || 0
+  } catch {
+    return 0
+  }
+}
+const nextId = (maps) => {
+  const id = Math.max(maxIdVisto(), 0, ...maps.map((m) => Number(m.id) || 0)) + 1
+  try {
+    localStorage.setItem(LS_MAXID, String(id))
+  } catch {
+    /* sin almacenamiento: solo cuenta lo que hay en los mapas */
+  }
+  return String(id)
+}
 
 function migrateV1(s) {
   const sorted = [...s.maps].sort((a, b) => a.createdAt - b.createdAt)

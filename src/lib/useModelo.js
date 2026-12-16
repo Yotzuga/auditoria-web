@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ApiError, boardBody, boardKey, call, cleanServer, cleanToken, isLocalServer, loadPlan, loadServer, loadToken, savePlan, saveServer, saveToken,
+  ApiError, boardBody, boardKey, call, cleanServer, cleanToken, isLocalServer, loadPlan, loadServer, loadToken, planFirma, savePlan, saveServer, saveToken,
   tokenLooksValid,
 } from './modelo'
 
@@ -45,7 +45,7 @@ export function useModelo(map, active) {
   // al cambiar de mapa, nada de lo anterior vale
   useEffect(() => {
     setRevisa(null)
-    setRank(loadPlan(mapId)) // el plan guardado de este mapa (si la pestaña se recargó); sale como «tablero cambió» hasta recalcular
+    setRank(loadPlan(mapId, planFirma(mapRef.current))) // el plan guardado de este mapa (si la pestaña se recargó); sale como «tablero cambió» hasta recalcular
     setRetro(null)
     setError(null)
   }, [mapId])
@@ -151,7 +151,7 @@ export function useModelo(map, active) {
       const d = await req('rank', '/rankea', { ...boardBody(mapRef.current), precision: 'normal', umbral, orden, guardar: true })
       if (d && keyRef.current === k) {
         setRank({ d, key: k })
-        savePlan(mapId, d, k)
+        savePlan(mapId, d, k, planFirma(mapRef.current))
         doRetro()
       }
       return d

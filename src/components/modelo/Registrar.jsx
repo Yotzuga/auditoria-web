@@ -318,6 +318,7 @@ export function useRegistro({ plan, retro, reg, setReg, saveShots, afterSave, bo
         poner(keyP(w), s)
       }
       for (const d of detected || []) {
+        if (plan.some((w) => w.fila === d.fila && w.col === d.col)) continue // el motor también lista aquí los del plan: ya van en su fila
         const s = d.foto === 0 ? m.get(claveRC(d.fila, d.col)) : null
         if (s) poner(keyD(d), s)
       }
@@ -340,11 +341,18 @@ export function useRegistro({ plan, retro, reg, setReg, saveShots, afterSave, bo
   // lo que se enviaría
   const pending = []
   const problems = []
+  const vistos = new Set() // una ventana puede salir en dos filas (la del plan y «Detectados»): se guarda una sola vez
   const add = (key, fila, col, spText, foto, skip) => {
     if (skip) return
+    const rc = `${foto}|${fila},${col}`
     const res = reg.results[key]
-    if (res && (res.guardado || res.duplicado)) return
+    if (res && (res.guardado || res.duplicado)) {
+      vistos.add(rc)
+      return
+    }
     if (!hayTexto(spText)) return
+    if (vistos.has(rc)) return
+    vistos.add(rc)
     const sp = spNum(spText)
     if (sp == null) return problems.push(`${rcText(fila, col)}: el SP debe ser un número entero entre 0 y ${SP_MAX}.`)
     pending.push({ key, fila, col, sp, foto })
