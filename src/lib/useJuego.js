@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { call } from './modelo'
 
 const CADA_MS = 2500
+// cambia si llegan o se van disparos, o si el motor les pone (o cambia) el nombre del mapa al vincularlo
+const firmaDe = (lista) => JSON.stringify(lista.map((x) => `${x.id}|${x.mapa?.nombre || ''}`))
 
 /**
  * Buzón de disparos del juego (el script del navegador los deja en el motor; aquí solo se leen).
@@ -36,7 +38,7 @@ export function useJuego({ enabled, server, token }) {
         if (!vivo) return
         // solo se actualiza el estado si algo cambió de verdad (así los efectos que miran los disparos no se repiten cada 2,5 s)
         const p = d.pendientes || []
-        const fp = JSON.stringify(p.map((x) => x.id))
+        const fp = firmaDe(p)
         if (fp !== firma.current.p) {
           firma.current.p = fp
           setPendientes(p)
@@ -78,7 +80,7 @@ export function useJuego({ enabled, server, token }) {
       const fuera = new Set(ids)
       setPendientes((lista) => {
         const nueva = lista.filter((p) => !fuera.has(p.id))
-        firma.current.p = JSON.stringify(nueva.map((x) => x.id))
+        firma.current.p = firmaDe(nueva)
         return nueva
       })
       return true
@@ -86,5 +88,19 @@ export function useJuego({ enabled, server, token }) {
     [server, token],
   )
 
-  return { pendientes, script, error, refrescar, descartar }
+  /** «Este mapa del juego es Mp64»: el motor lo recuerda por la fecha de creación del mapa del juego. True si lo confirmó. */
+  const vincular = useCallback(
+    async (creado, nombre) => {
+      try {
+        await call(server, '/juego/vincular', { creado, nombre }, undefined, token)
+      } catch {
+        return false
+      }
+      setTick((n) => n + 1) // vuelve a leer el buzón ya con el nombre
+      return true
+    },
+    [server, token],
+  )
+
+  return { pendientes, script, error, refrescar, descartar, vincular }
 }

@@ -27,11 +27,11 @@ export function ModoScriptToggle({ on, onChange }) {
 }
 
 /** Fila de estado bajo el título: esperando / conectado / mapa distinto. No sale si el modo está apagado. */
-export function EstadoScript({ on, script, mismo, nombre, recibidos, ultima }) {
+export function EstadoScript({ on, script, estado, nombre, recibidos, ultima }) {
   if (!on) return null
-  const sinSenal = !script?.conectado
-  const tono = sinSenal ? 'border-accent-mid bg-accent-soft/40 text-accent' : mismo ? 'border-success/50 bg-success-soft text-success' : 'border-danger/50 bg-danger/10 text-danger'
-  const texto = sinSenal ? 'Esperando al script del juego' : mismo ? `Script conectado · ${nombre}` : 'Mapa distinto al del juego'
+  const sinSenal = !script?.conectado || estado === 'ninguno'
+  const tono = sinSenal || estado === 'sin-vincular' ? 'border-accent-mid bg-accent-soft/40 text-accent' : estado === 'ok' ? 'border-success/50 bg-success-soft text-success' : 'border-danger/50 bg-danger/10 text-danger'
+  const texto = sinSenal ? 'Esperando al script del juego' : estado === 'ok' ? `Script conectado · ${nombre}` : estado === 'sin-vincular' ? 'Mapa del juego sin vincular' : 'Mapa distinto al del juego'
   return (
     <div className="flex items-center justify-between gap-3">
       <span className={`flex items-center gap-2 rounded-full border px-3 py-1 font-num text-[11px] ${tono}`}>
@@ -50,8 +50,43 @@ export function EstadoScript({ on, script, mismo, nombre, recibidos, ultima }) {
 
 const dims = (f, c) => `${f}×${c}`
 
+/** El juego tiene un mapa del mismo tamaño que el abierto, pero nadie lo vinculó: un clic y queda declarado (Auditoría manda el nombre). */
+export function VincularMapa({ juego, map, esperando, busy, onVincular }) {
+  const sinNombre = !String(map.name ?? '').trim()
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-accent-mid bg-accent-soft/30 p-3.5">
+      <div className="flex items-start gap-2.5">
+        <Terminal size={18} className="mt-0.5 shrink-0 text-accent" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-[13px] font-semibold">Mapa nuevo en el juego</span>
+          <span className="font-num text-xs leading-relaxed text-ink-2">
+            {dims(juego.filas, juego.cols)} · {juego.minas} minas, igual que {map.name || 'el mapa abierto'}
+          </span>
+          <span className="text-[11px] text-ink-3">
+            {sinNombre
+              ? 'Ponle un nombre (Mp##) a este mapa en Auditoría para poder vincularlo.'
+              : `Confirma que es el mismo y se dibujarán sus dinamitas${esperando ? ` (${esperando} esperando)` : ''}. Solo se pide una vez por mapa.`}
+          </span>
+        </div>
+      </div>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onVincular}
+          disabled={busy || sinNombre}
+          className="flex h-10 items-center gap-2 rounded-[10px] bg-accent px-4 text-[13px] font-semibold text-[#1A1305] hover:brightness-110 disabled:opacity-50"
+        >
+          {busy ? <Spinner size={14} /> : <Check size={15} />}
+          Vincular con {map.name || '…'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /** El mapa del juego no es el de Auditoría: no se dibuja nada hasta que coincidan. */
-export function MapaDistinto({ juego, map, ajenos, onRetry, onIgnore }) {
+export function MapaDistinto({ juego, map, ajenos, onRetry, onIgnore, onVincular, busy }) {
+  const mismoTamano = juego.filas === map.rows && juego.cols === map.cols && juego.minas === map.mines
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-danger/50 bg-danger/[0.07] p-3.5">
       <div className="flex items-start gap-2.5">
@@ -59,12 +94,17 @@ export function MapaDistinto({ juego, map, ajenos, onRetry, onIgnore }) {
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-[13px] font-semibold">El mapa del juego no coincide con {map.name}</span>
           <span className="font-num text-xs leading-relaxed text-ink-2">
-            Juego: {dims(juego.filas, juego.cols)} · {juego.minas} minas{juego.nombre ? ` · ${juego.nombre}` : ''} — Auditoría: {dims(map.rows, map.cols)} · {map.mines} minas
+            Juego: {dims(juego.filas, juego.cols)} · {juego.minas} minas{juego.nombre ? ` · vinculado a ${juego.nombre}` : ''} — Auditoría: {dims(map.rows, map.cols)} · {map.mines} minas
           </span>
           <span className="text-[11px] text-ink-3">No se dibuja nada hasta que coincidan: abre en Auditoría el mapa que tienes en el juego.</span>
         </div>
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        {mismoTamano && juego.nombre && (
+          <button type="button" onClick={onVincular} disabled={busy} className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface-2 px-3 text-xs font-medium hover:brightness-125 disabled:opacity-50">
+            Vincular con {map.name} en su lugar
+          </button>
+        )}
         {ajenos > 0 && (
           <button type="button" onClick={onIgnore} className="flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface-2 px-3 text-xs font-medium hover:brightness-125">
             Ignorar este envío

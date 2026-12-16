@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Crosshair, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useModelo } from '../../lib/useModelo'
 import { useJuego } from '../../lib/useJuego'
-import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, guardarAntes, leerAntes, loadScriptFlag, mismoMapa, saveScriptFlag } from '../../lib/juego'
+import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, guardarAntes, estadoMapa, leerAntes, loadScriptFlag, mismoMapa, saveScriptFlag } from '../../lib/juego'
 import { hhmm } from '../../lib/modelo'
 import { revisar } from '../../lib/reglas'
 import { MotorApagado, PideToken } from './Estado'
@@ -12,7 +12,7 @@ import Ranking from './Ranking'
 import { emptyReg } from './Registrar'
 import Resumen from './Resumen'
 import Completar from './Completar'
-import { EstadoScript, MapaDistinto, ModoScriptToggle } from './ModoScript'
+import { EstadoScript, MapaDistinto, ModoScriptToggle, VincularMapa } from './ModoScript'
 import Pago from './Pago'
 import { Spinner, StatusStrip } from './ui'
 
@@ -55,7 +55,9 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [J.pendientes, mr, mc, mm, mn, verAplic],
   )
-  const ajenos = useMemo(() => J.pendientes.filter((p) => !mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn })), [J.pendientes, mr, mc, mm, mn])
+  // los de otro mapa (distinto tamaño o vinculado a otro Mp##) y los que esperan a que vincules el mapa del juego
+  const ajenos = useMemo(() => J.pendientes.filter((p) => estadoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn }) === 'distinto'), [J.pendientes, mr, mc, mm, mn])
+  const esperando = useMemo(() => J.pendientes.filter((p) => estadoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn }) === 'sin-vincular').length, [J.pendientes, mr, mc, mm, mn])
 
   // llega un disparo de este mapa: se dibuja (solo lo disparado, sin correcciones) y se pasa a Plan para aprobarlo
   useEffect(() => {
@@ -100,7 +102,16 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     return true
   }, [propios, J, olvidar, setCells, m])
   const juego = useMemo(() => ({ shots: propios, aprobado, rechazar }), [propios, aprobado, rechazar])
-  const mapaDistinto = scriptOn && status === 'ok' && !!J.script?.conectado && !!J.script.mapa && !mismoMapa(J.script.mapa, map)
+  const estadoJuego = scriptOn && status === 'ok' && J.script?.conectado ? estadoMapa(J.script.mapa, map) : 'ninguno'
+  const mapaDistinto = estadoJuego === 'distinto'
+  const sinVincular = estadoJuego === 'sin-vincular'
+  const [vinculando, setVinculando] = useState(false)
+  const vincular = async () => {
+    setVinculando(true)
+    const ok = await J.vincular(J.script.mapa.creado, String(map.name).trim())
+    setVinculando(false)
+    if (!ok) m.setError({ text: 'No se pudo vincular el mapa. Revisa que el motor esté encendido y que el mapa del juego traiga su fecha de creación.' })
+  }
 
   // un plan nuevo (o otro mapa) empieza una hoja de registro limpia
   useEffect(() => setReg(emptyReg()), [planKey, map.id])
@@ -211,7 +222,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
           </button>
           </div>
         </div>
-        {status === 'ok' && <EstadoScript on={scriptOn} script={J.script} mismo={mismoMapa(J.script?.mapa, map)} nombre={map.name} recibidos={propios.length} ultima={propios.at(-1)?.recibido} />}
+        {status === 'ok' && <EstadoScript on={scriptOn} script={J.script} estado={estadoJuego} nombre={map.name} recibidos={propios.length} ultima={propios.at(-1)?.recibido} />}
         <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-bg p-1">
           {TABS.map((t) => (
             <button
@@ -256,7 +267,8 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
               </div>
             )}
 
-            {mapaDistinto && <MapaDistinto juego={J.script.mapa} map={map} ajenos={ajenos.length} onRetry={J.refrescar} onIgnore={() => J.descartar(ajenos.map((p) => p.id))} />}
+            {sinVincular && <VincularMapa juego={J.script.mapa} map={map} esperando={esperando} busy={vinculando} onVincular={vincular} />}
+            {mapaDistinto && <MapaDistinto juego={J.script.mapa} map={map} ajenos={ajenos.length} onRetry={J.refrescar} onIgnore={() => J.descartar(ajenos.map((p) => p.id))} onVincular={vincular} busy={vinculando} />}
 
             {(tab === 'Revisar' || tab === 'Plan') && <Completar completar={completar} />}
 

@@ -1,15 +1,20 @@
 // Pruebas del Modo script (lo puro): identidad del mapa, casillas del juego → tablero, resumen de aprobación y rechazo.
 import assert from 'node:assert/strict'
-import { celdaDeJuego, celdasDeDisparo, cambiosParaRechazar, filasSinDisparar, mismoMapa, resumenJuego } from '../src/lib/juego.js'
+import { celdaDeJuego, celdasDeDisparo, cambiosParaRechazar, estadoMapa, filasSinDisparar, mismoMapa, resumenJuego } from '../src/lib/juego.js'
 
 const map = { rows: 22, cols: 20, mines: 78, name: 'Mp64' }
 
 // --- ¿es el mismo mapa? ---
-assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 78 }, map), true)
-assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 79 }, map), false) // el caso de las capturas: 79 vs 75 minas
-assert.equal(mismoMapa({ filas: 20, cols: 22, minas: 78 }, map), false) // filas y columnas no son intercambiables
-assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 78, nombre: 'mp64' }, map), true) // el nombre solo cuenta si viene, sin importar mayúsculas
-assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 78, nombre: 'Mp65' }, map), false)
+// El nombre lo pone Auditoría al «vincular»; sin vínculo no se dibuja nada aunque el tamaño y las minas coincidan.
+assert.equal(estadoMapa({ filas: 22, cols: 20, minas: 78 }, map), 'sin-vincular')
+assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 78 }, map), false)
+assert.equal(estadoMapa({ filas: 22, cols: 20, minas: 78, nombre: 'mp64' }, map), 'ok') // sin importar mayúsculas
+assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 78, nombre: 'Mp64' }, map), true)
+assert.equal(estadoMapa({ filas: 22, cols: 20, minas: 78, nombre: 'Mp65' }, map), 'distinto') // vinculado a otro mapa
+assert.equal(estadoMapa({ filas: 22, cols: 20, minas: 79 }, map), 'distinto') // el caso de las capturas: 79 vs 75 minas
+assert.equal(estadoMapa({ filas: 22, cols: 20, minas: 79, nombre: 'Mp64' }, map), 'distinto') // aunque el nombre coincida, el tamaño manda
+assert.equal(estadoMapa({ filas: 20, cols: 22, minas: 78 }, map), 'distinto') // filas y columnas no son intercambiables
+assert.equal(estadoMapa(null, map), 'ninguno')
 assert.equal(mismoMapa(null, map), false)
 
 // --- casillas del juego → tablero: solo lo disparado, minas lisas (sin recompensa) ---

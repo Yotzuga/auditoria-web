@@ -26,15 +26,22 @@ export const saveScriptFlag = (on) => escribir(FLAG_KEY, on ? '1' : '')
 const norm = (t) => String(t ?? '').trim().toLowerCase()
 
 /**
- * ¿El mapa que tiene abierto el juego es el de Auditoría? Se compara tamaño y minas; y el nombre (Mp##) solo si el script lo sabe.
- * `ident` = {filas, cols, minas, nombre?} (así lo manda el motor).
+ * ¿Qué relación hay entre el mapa que tiene abierto el juego y el de Auditoría?
+ * `ident` = {filas, cols, minas, creado, nombre?}: el motor pone `nombre` cuando Auditoría ya vinculó ese mapa del juego.
+ *   'ok'           mismo tamaño y minas, y vinculado a este mapa (por su nombre Mp##)
+ *   'sin-vincular' mismo tamaño y minas, pero todavía nadie dijo «este mapa del juego es Mp64»
+ *   'distinto'     otro tamaño u otras minas, o está vinculado a otro mapa
+ *   'ninguno'      el script aún no leyó ningún mapa
  */
-export const mismoMapa = (ident, map) =>
-  !!ident &&
-  ident.filas === map.rows &&
-  ident.cols === map.cols &&
-  ident.minas === map.mines &&
-  (!ident.nombre || norm(ident.nombre) === norm(map.name))
+export const estadoMapa = (ident, map) => {
+  if (!ident) return 'ninguno'
+  if (ident.filas !== map.rows || ident.cols !== map.cols || ident.minas !== map.mines) return 'distinto'
+  if (!ident.nombre) return 'sin-vincular'
+  return norm(ident.nombre) === norm(map.name) ? 'ok' : 'distinto'
+}
+
+/** Solo los disparos de un mapa vinculado se dibujan. */
+export const mismoMapa = (ident, map) => estadoMapa(ident, map) === 'ok'
 
 /** Casilla que devuelve el juego → casilla del tablero: cero revelado, número revelado o mina revelada lisa (sin recompensa). */
 export const celdaDeJuego = (c) => (c.mina ? { t: 'X' } : c.v === 0 ? { t: 'zero' } : { t: 'num', v: c.v })
