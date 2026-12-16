@@ -17,6 +17,7 @@ const RING = {
   bad: 'border-2 border-danger',
   mine: 'border-2 border-dashed border-accent',
   win: 'border-2 border-model/80',
+  prev: 'border-2 border-dotted border-accent', // casillas de un disparo del juego que aún no apruebas
 }
 
 const Cell = memo(function Cell({ cell, r, c, size, zoom, on, warn, ring, badge, onSelect }) {

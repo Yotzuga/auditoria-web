@@ -237,7 +237,7 @@ export default function App() {
         />
         <div className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
           <BoardPanel map={map} sel={safeSel} onSelect={setSel} bad={rev.cells} history={{ canUndo, canRedo, onUndo: doUndo, onRedo: doRedo }} picker={modelo && picker && cell?.t === 'X' ? { cell, onPick: pickReward, onClose: closePicker } : null} overlay={modelo ? overlay : null} fitKey={modelo ? 'm' : 'a'} />
-          {!mobile && <ModeloPanel map={map} active={modelo} onGo={setSel} onOverlay={setOverlay} completar={completar} />}
+          {!mobile && <ModeloPanel map={map} active={modelo} onGo={setSel} onOverlay={setOverlay} completar={completar} setCells={setCells} />}
           {!modelo && (
           <Inspector
             sel={safeSel}

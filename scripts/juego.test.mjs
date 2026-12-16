@@ -1,0 +1,49 @@
+// Pruebas del Modo script (lo puro): identidad del mapa, casillas del juego → tablero, resumen de aprobación y rechazo.
+import assert from 'node:assert/strict'
+import { celdaDeJuego, celdasDeDisparo, cambiosParaRechazar, filasSinDisparar, mismoMapa, resumenJuego } from '../src/lib/juego.js'
+
+const map = { rows: 22, cols: 20, mines: 78, name: 'Mp64' }
+
+// --- ¿es el mismo mapa? ---
+assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 78 }, map), true)
+assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 79 }, map), false) // el caso de las capturas: 79 vs 75 minas
+assert.equal(mismoMapa({ filas: 20, cols: 22, minas: 78 }, map), false) // filas y columnas no son intercambiables
+assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 78, nombre: 'mp64' }, map), true) // el nombre solo cuenta si viene, sin importar mayúsculas
+assert.equal(mismoMapa({ filas: 22, cols: 20, minas: 78, nombre: 'Mp65' }, map), false)
+assert.equal(mismoMapa(null, map), false)
+
+// --- casillas del juego → tablero: solo lo disparado, minas lisas (sin recompensa) ---
+assert.deepEqual(celdaDeJuego({ v: 0, mina: false }), { t: 'zero' })
+assert.deepEqual(celdaDeJuego({ v: 3, mina: false }), { t: 'num', v: 3 })
+assert.deepEqual(celdaDeJuego({ v: 9, mina: true, premio: 'plinko' }), { t: 'X' })
+const disparo = (id, fila, col, celdas, SP = 80) => ({ id, fila, col, SP, celdas })
+const d1 = disparo('a', 7, 5, [{ fila: 6, col: 4, v: 9, mina: true, premio: 'sp' }, { fila: 6, col: 5, v: 3, mina: false }, { fila: 7, col: 5, v: 0, mina: false }])
+assert.deepEqual(celdasDeDisparo(d1), [
+  { r: 5, c: 3, cell: { t: 'X' } }, // fila/col del motor (desde 1) → r/c del tablero (desde 0)
+  { r: 5, c: 4, cell: { t: 'num', v: 3 } },
+  { r: 6, c: 4, cell: { t: 'zero' } },
+])
+
+// --- resumen de la jugada: lo que disparas manda ---
+const plan = [{ fila: 7, col: 5 }, { fila: 9, col: 15 }, { fila: 3, col: 9 }, { fila: 11, col: 2 }]
+const reg = { sp: {}, skip: {}, results: {} }
+const d2 = disparo('b', 16, 8, [{ fila: 16, col: 8, v: 1, mina: false }]) // fuera del plan
+assert.deepEqual(resumenJuego(plan, reg, [d1, d2]), { total: 2, ejecutados: 1, extra: 1, sinDisparar: 3 })
+assert.deepEqual(filasSinDisparar(plan, reg, [d1, d2]).map((w) => `${w.fila},${w.col}`), ['9,15', '3,9', '11,2'])
+// no se marcan «No disparado» las filas con SP escrito a mano, ya descartadas ni ya guardadas
+const reg2 = { sp: { 'p3,9': '90' }, skip: { 'p11,2': true }, results: { 'p9,15': { guardado: true } } }
+assert.deepEqual(filasSinDisparar(plan, reg2, [d1]), [])
+assert.deepEqual(resumenJuego(plan, reg2, [d1]).sinDisparar, 0)
+// sin disparos del juego no hay nada que cerrar... salvo las filas del plan sin tocar
+assert.equal(filasSinDisparar(plan, reg, []).length, 4)
+
+// --- rechazar: el tablero vuelve a como estaba, deshaciendo primero el último disparo ---
+const antes = { a: [{ r: 5, c: 3, cell: null }, { r: 5, c: 4, cell: { t: 'red' } }], b: [{ r: 15, c: 7, cell: { t: 'hash' } }] }
+assert.deepEqual(cambiosParaRechazar([d1, d2], antes), [
+  { r: 15, c: 7, cell: { t: 'hash' } },
+  { r: 5, c: 3, cell: null },
+  { r: 5, c: 4, cell: { t: 'red' } },
+])
+assert.deepEqual(cambiosParaRechazar([d1], {}), []) // sin registro previo no se inventa nada
+
+console.log('juego.test.mjs OK')

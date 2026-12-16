@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { call } from './modelo'
+
+const CADA_MS = 2500
+
+/**
+ * Buzón de disparos del juego (el script del navegador los deja en el motor; aquí solo se leen).
+ * Mientras `enabled`, pregunta cada 2,5 s (en pausa si la pestaña está oculta). Devuelve:
+ *   pendientes  disparos de dinamita sin aprobar ni rechazar (ya calculados por el motor: fila, col, S, SP, celdas…)
+ *   script      { conectado, mapa } — si el script del juego da señales y qué mapa tiene abierto el juego
+ *   error       texto si el motor no contestó (null si todo bien)
+ * Solo lee y descarta; no toca el tablero.
+ */
+export function useJuego({ enabled, server, token }) {
+  const [pendientes, setPendientes] = useState([])
+  const [script, setScript] = useState(null)
+  const [error, setError] = useState(null)
+  const [tick, setTick] = useState(0)
+  const firma = useRef({ p: '', s: '' })
+
+  useEffect(() => {
+    if (!enabled) {
+      firma.current = { p: '', s: '' }
+      setPendientes([])
+      setScript(null)
+      setError(null)
+      return undefined
+    }
+    let vivo = true
+    let ctl = null
+    const ir = async () => {
+      ctl?.abort()
+      ctl = new AbortController()
+      try {
+        const d = await call(server, '/juego/pendientes', undefined, ctl.signal, token)
+        if (!vivo) return
+        // solo se actualiza el estado si algo cambió de verdad (así los efectos que miran los disparos no se repiten cada 2,5 s)
+        const p = d.pendientes || []
+        const fp = JSON.stringify(p.map((x) => x.id))
+        if (fp !== firma.current.p) {
+          firma.current.p = fp
+          setPendientes(p)
+        }
+        const s = d.script ? { conectado: !!d.script.conectado, mapa: d.script.mapa || null } : null
+        const fs = JSON.stringify(s)
+        if (fs !== firma.current.s) {
+          firma.current.s = fs
+          setScript(s)
+        }
+        setError(null)
+      } catch (e) {
+        if (e?.name === 'AbortError' || !vivo) return
+        setError(e.message || 'No se pudo leer el buzón del juego')
+      }
+    }
+    ir()
+    const t = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) ir()
+    }, CADA_MS)
+    return () => {
+      vivo = false
+      clearInterval(t)
+      ctl?.abort()
+    }
+  }, [enabled, server, token, tick])
+
+  const refrescar = useCallback(() => setTick((n) => n + 1), [])
+
+  /** Quita disparos del buzón (al aprobarlos o rechazarlos). Devuelve true si el motor lo confirmó. */
+  const descartar = useCallback(
+    async (ids) => {
+      if (!ids?.length) return true
+      try {
+        await call(server, '/juego/descartar', { ids }, undefined, token)
+      } catch {
+        return false
+      }
+      const fuera = new Set(ids)
+      setPendientes((lista) => {
+        const nueva = lista.filter((p) => !fuera.has(p.id))
+        firma.current.p = JSON.stringify(nueva.map((x) => x.id))
+        return nueva
+      })
+      return true
+    },
+    [server, token],
+  )
+
+  return { pendientes, script, error, refrescar, descartar }
+}

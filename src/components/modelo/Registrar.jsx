@@ -6,21 +6,29 @@ import {
 import { SP_MAX, hhmm, spNum } from '../../lib/modelo'
 import { rcText } from './ui'
 import { formula } from './Pago'
+import { claveRC, porRC } from '../../lib/juego'
 
 // Registro de disparos: vive dentro de la pestaña «Plan» (filas con su SP real, detectados en el mapa y disparos manuales).
 
-export const emptyReg = () => ({ sp: {}, skip: {}, extra: [], seen: {}, results: {}, summary: null, error: null, nextId: 1 })
+export const emptyReg = () => ({ sp: {}, skip: {}, extra: [], seen: {}, results: {}, summary: null, error: null, nextId: 1, auto: {} })
+
+/** Modo script: deja la hoja como estaba antes de recibir los disparos del juego (al rechazarlos): quita el SP que se rellenó solo y los extra del juego. */
+export const limpiarJuego = (r) => {
+  const sp = { ...r.sp }
+  for (const k of Object.keys(r.auto || {})) if (!(r.results[k]?.guardado || r.results[k]?.duplicado)) delete sp[k]
+  return { ...r, sp, auto: {}, extra: r.extra.filter((e) => !e.juego || r.results[`e${e.id}`]?.guardado) }
+}
 
 export const keyP = (w) => `p${w.fila},${w.col}`
 export const keyD = (d) => `d${d.foto}|${d.fila},${d.col}`
 const hayTexto = (s) => String(s ?? '').trim() !== ''
 const RANGO = `SP fuera de rango: revisa el número (0–${SP_MAX}).`
 
-function SpBox({ value, onChange, disabled, warn, bad, onFocus }) {
+function SpBox({ value, onChange, disabled, warn, bad, onFocus, game }) {
   return (
     <label
       className={`flex h-9 w-[72px] shrink-0 items-center justify-end gap-1 rounded-[10px] border bg-bg px-2.5 ${
-        disabled ? 'border-line opacity-45' : bad ? 'border-danger' : warn ? 'border-accent' : 'border-line focus-within:border-accent-mid'
+        game ? 'border-success/60' : disabled ? 'border-line opacity-45' : bad ? 'border-danger' : warn ? 'border-accent' : 'border-line focus-within:border-accent-mid'
       }`}
     >
       <input
@@ -113,7 +121,7 @@ function kindOf(res, sp, skipped, invalid) {
 const iconBtn = 'flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-3 hover:text-ink'
 
 /** Una fila del plan: Fila · Col, SP esperado, casilla del SP real, «No disparé» (solo icono) y estado. */
-export function PlanRow({ w, i, reg, setReg, onGo, on, onPick }) {
+export function PlanRow({ w, i, reg, setReg, onGo, on, onPick, juego }) {
   const k = keyP(w)
   const skipped = !!reg.skip[k]
   const res = reg.results[k]
@@ -121,16 +129,18 @@ export function PlanRow({ w, i, reg, setReg, onGo, on, onPick }) {
   const sp = spNum(txt)
   const invalid = !skipped && !res && hayTexto(txt) && sp == null
   const kind = kindOf(res, sp, skipped, invalid)
-  const locked = skipped || kind === 'saved' || kind === 'dup' || kind === 'noS'
+  const fromGame = !!juego && !res && !skipped // llegó del script del juego: el SP viene de ahí
+  const locked = skipped || fromGame || kind === 'saved' || kind === 'dup' || kind === 'noS'
   const num = kind === 'saved' ? 'bg-success text-[#052e16]' : kind === 'warn' ? 'bg-accent text-[#1A1305]' : skipped ? 'bg-model-strong text-ink-3' : on ? 'bg-model text-model-ink' : 'bg-model-strong text-model'
   const nota =
-    skipped ? 'No disparada · se ignora'
+    skipped ? `No disparado · esperado ${Math.round(w.sp_esperado)} SP`
     : res?.guardado ? `Guardado · esperado ${Math.round(w.sp_esperado)} SP`
     : res?.duplicado ? `Ya registrado · esperado ${Math.round(w.sp_esperado)} SP`
     : kind === 'warn' ? `No se guardó · esperado ${Math.round(w.sp_esperado)} SP`
+    : fromGame ? `Ejecutado en el juego · esperado ${Math.round(w.sp_esperado)} SP`
     : null
   return (
-    <div className={`flex flex-col rounded-xl border px-2.5 py-1.5 ${kind === 'warn' ? 'border-accent-mid bg-accent-soft/25' : kind === 'bad' && invalid ? 'border-danger/50' : on ? 'border-model bg-model-soft' : 'border-transparent hover:bg-surface-2/60'}`}>
+    <div className={`flex flex-col rounded-xl border px-2.5 py-1.5 ${fromGame ? 'border-success/50 bg-success-soft/40' : kind === 'warn' ? 'border-accent-mid bg-accent-soft/25' : kind === 'bad' && invalid ? 'border-danger/50' : on ? 'border-model bg-model-soft' : 'border-transparent hover:bg-surface-2/60'}`}>
       <div className="flex items-center gap-2.5">
         <span className={`flex size-[22px] shrink-0 items-center justify-center rounded-full font-num text-[11px] font-semibold ${num}`}>{i + 1}</span>
         <button type="button" onClick={() => onPick(w)} aria-pressed={on} className={`flex min-w-0 flex-1 flex-col gap-0.5 text-left ${skipped ? 'opacity-50' : ''}`}>
@@ -143,6 +153,7 @@ export function PlanRow({ w, i, reg, setReg, onGo, on, onPick }) {
           disabled={locked}
           warn={kind === 'warn'}
           bad={invalid}
+          game={fromGame}
           onFocus={() => onPick(w)}
           onChange={(v) => setReg((r) => ({ ...r, sp: { ...r.sp, [k]: v }, results: { ...r.results, [k]: kind === 'warn' ? undefined : r.results[k] } }))}
         />
@@ -165,14 +176,15 @@ export function PlanRow({ w, i, reg, setReg, onGo, on, onPick }) {
   )
 }
 
-function DetectedRow({ d, n, reg, setReg, onGo, onPick }) {
+function DetectedRow({ d, n, reg, setReg, onGo, onPick, juego }) {
   const k = keyD(d)
   const res = reg.results[k]
   const txt = reg.sp[k]
   const sp = spNum(txt)
   const invalid = !res && hayTexto(txt) && sp == null
   const kind = kindOf(res, sp, false, invalid)
-  const locked = kind === 'saved' || kind === 'dup' || kind === 'noS'
+  const fromGame = !!juego && !res
+  const locked = fromGame || kind === 'saved' || kind === 'dup' || kind === 'noS'
   const sZero = d.S === 0
   return (
     <div className={`flex flex-col rounded-xl border px-2.5 py-1.5 ${kind === 'warn' ? 'border-accent-mid bg-accent-soft/25' : 'border-model/30 bg-model-soft'}`}>
@@ -181,7 +193,7 @@ function DetectedRow({ d, n, reg, setReg, onGo, onPick }) {
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="whitespace-nowrap text-[13px] font-medium">{rcText(d.fila, d.col)}</span>
-            <span className="rounded-md bg-model-strong px-1.5 py-[2px] text-[10px] font-medium text-model">Detectado</span>
+            <span className="rounded-md bg-model-strong px-1.5 py-[2px] text-[10px] font-medium text-model">{juego ? 'Extra · del juego' : 'Detectado'}</span>
           </div>
           <span className="text-[11px] text-ink-3">
             S {d.S} · {d.casillas_nuevas} casillas nuevas{d.minas_nuevas ? ` · ${d.minas_nuevas} ${d.minas_nuevas === 1 ? 'mina' : 'minas'}` : ''}
@@ -192,6 +204,7 @@ function DetectedRow({ d, n, reg, setReg, onGo, onPick }) {
           disabled={locked}
           warn={kind === 'warn'}
           bad={invalid}
+          game={fromGame}
           onFocus={() => onPick({ fila: d.fila, col: d.col, ventana: d.ventana })}
           onChange={(v) => setReg((r) => ({ ...r, sp: { ...r.sp, [k]: v }, results: { ...r.results, [k]: kind === 'warn' ? undefined : r.results[k] } }))}
         />
@@ -226,7 +239,7 @@ function ExtraRow({ x, reg, setReg }) {
     <div className="flex flex-col rounded-xl border border-line bg-bg px-2.5 py-1.5">
       <div className="flex items-center gap-2.5">
         <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-surface-2"><Pencil size={11} className="text-ink-2" /></span>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{rcText(x.fila, x.col)}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-2"><span className="truncate text-[13px] font-medium">{rcText(x.fila, x.col)}</span>{x.juego && <span className="rounded-md bg-accent-soft px-1.5 py-[2px] text-[10px] font-medium text-accent">Extra · del juego</span>}</span>
         <SpBox
           value={x.sp}
           disabled={locked}
@@ -256,7 +269,7 @@ function ExtraRow({ x, reg, setReg }) {
 }
 
 /** Lo que se va a guardar y el guardado en sí. Se usa desde la pestaña «Plan». */
-export function useRegistro({ plan, retro, reg, setReg, saveShots, afterSave, board }) {
+export function useRegistro({ plan, retro, reg, setReg, saveShots, afterSave, board, juegoShots, retroFresh }) {
   const [saving, setSaving] = useState(false)
   const detected = retro?.retroalimentacion?.sin_registrar
   const fotos = retro?.retroalimentacion?.sin_registrar?.reduce((m, d) => ({ ...m, [d.foto]: d.foto_guardada }), {}) || {}
@@ -277,6 +290,48 @@ export function useRegistro({ plan, retro, reg, setReg, saveShots, afterSave, bo
       return ch ? { ...r, seen } : r
     })
   }, [detected, setReg])
+
+  // Modo script: el SP de cada disparo llega del juego. Se rellena en la fila del plan, en el «detectado» o, si el motor no lo detectó
+  // con el tablero ya pintado, como disparo extra. Idempotente: solo cambia el estado si falta algo.
+  useEffect(() => {
+    if (!juegoShots?.length) return
+    const m = porRC(juegoShots)
+    setReg((r) => {
+      const sp = { ...r.sp }
+      const auto = { ...r.auto }
+      const skip = { ...r.skip }
+      let extra = r.extra
+      let nextId = r.nextId
+      let ch = false
+      const cubiertos = new Set()
+      const poner = (k, s) => {
+        cubiertos.add(s.id)
+        if (r.results[k]?.guardado || r.results[k]?.duplicado) return
+        const v = String(s.SP)
+        if (sp[k] !== v) { sp[k] = v; ch = true }
+        if (!auto[k]) { auto[k] = true; ch = true }
+      }
+      for (const w of plan) {
+        const s = m.get(claveRC(w.fila, w.col))
+        if (!s) continue
+        if (skip[keyP(w)]) { skip[keyP(w)] = false; ch = true } // lo disparaste después de cerrar el plan: vuelve a contar
+        poner(keyP(w), s)
+      }
+      for (const d of detected || []) {
+        const s = d.foto === 0 ? m.get(claveRC(d.fila, d.col)) : null
+        if (s) poner(keyD(d), s)
+      }
+      if (retroFresh) {
+        for (const s of juegoShots) {
+          if (cubiertos.has(s.id) || extra.some((e) => e.jid === s.id)) continue
+          extra = [...extra, { id: nextId, fila: String(s.fila), col: String(s.col), sp: String(s.SP), juego: true, jid: s.id }]
+          nextId++
+          ch = true
+        }
+      }
+      return ch ? { ...r, sp, auto, skip, extra, nextId } : r
+    })
+  }, [juegoShots, plan, detected, retroFresh, setReg, reg.auto, reg.extra])
 
   const nowKeys = useMemo(() => new Set((detected || []).map(keyD)), [detected])
   const rowsD = Object.values(reg.seen).filter((d) => nowKeys.has(keyD(d)) || reg.results[keyD(d)])
@@ -304,7 +359,7 @@ export function useRegistro({ plan, retro, reg, setReg, saveShots, afterSave, bo
   })
 
   const doSave = async () => {
-    if (saving || !pending.length || problems.length) return
+    if (saving || !pending.length || problems.length) return null
     setSaving(true)
     setReg((r) => ({ ...r, error: null, summary: null }))
     const results = {}
@@ -342,6 +397,7 @@ export function useRegistro({ plan, retro, reg, setReg, saveShots, afterSave, bo
     }))
     setSaving(false)
     if (all.some((x) => x.guardado)) afterSave?.()
+    return { error, results }
   }
 
   const fotoLabel = (k) => (k === 0 ? `Desde el último cálculo${fotos[0] ? ` · ${hhmm(fotos[0])}` : ''}` : `Foto base de ${fotos[k] ? hhmm(fotos[k]) : `hace ${k} cálculo${k > 1 ? 's' : ''}`}`)
@@ -392,7 +448,7 @@ export function Banners({ reg, R }) {
 }
 
 /** «Detectados en el mapa»: ventanas abiertas fuera del plan o antes del último cálculo. */
-export function Detectados({ R, reg, setReg, onGo, onPick }) {
+export function Detectados({ R, reg, setReg, onGo, onPick, juegoMap }) {
   if (!R.rowsD.length) return null
   let dn = 0
   return (
@@ -404,7 +460,7 @@ export function Detectados({ R, reg, setReg, onGo, onPick }) {
       {R.groups.map((g) => (
         <div key={g} className="flex flex-col gap-1.5">
           <span className="flex items-center gap-1.5 text-xs font-medium text-ink-2">{g === 0 ? <History size={13} /> : <Camera size={13} />}{R.fotoLabel(g)}</span>
-          {R.rowsD.filter((d) => d.foto === g).map((d) => <DetectedRow key={keyD(d)} d={d} n={++dn} reg={reg} setReg={setReg} onGo={onGo} onPick={onPick} />)}
+          {R.rowsD.filter((d) => d.foto === g).map((d) => <DetectedRow key={keyD(d)} d={d} n={++dn} reg={reg} setReg={setReg} onGo={onGo} onPick={onPick} juego={d.foto === 0 ? juegoMap?.get(claveRC(d.fila, d.col)) : undefined} />)}
         </div>
       ))}
     </div>

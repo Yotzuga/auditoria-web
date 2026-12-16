@@ -1,0 +1,101 @@
+// Modo script: lo que el script del navegador deja en el motor (buzón de disparos de dinamita) → tablero y plan.
+// Todo aquí es puro (sin React) para poder probarlo. Coordenadas del motor: fila/col desde 1, igual que el plan.
+
+const FLAG_KEY = 'auditoria.modelo.script'
+const ANTES_KEY = 'auditoria.juego.antes'
+
+const leer = (k) => {
+  try {
+    return localStorage.getItem(k) || ''
+  } catch {
+    return ''
+  }
+}
+const escribir = (k, v) => {
+  try {
+    if (v) localStorage.setItem(k, v)
+    else localStorage.removeItem(k)
+  } catch {
+    /* sin almacenamiento: vale solo para esta sesión */
+  }
+}
+
+export const loadScriptFlag = () => leer(FLAG_KEY) === '1'
+export const saveScriptFlag = (on) => escribir(FLAG_KEY, on ? '1' : '')
+
+const norm = (t) => String(t ?? '').trim().toLowerCase()
+
+/**
+ * ¿El mapa que tiene abierto el juego es el de Auditoría? Se compara tamaño y minas; y el nombre (Mp##) solo si el script lo sabe.
+ * `ident` = {filas, cols, minas, nombre?} (así lo manda el motor).
+ */
+export const mismoMapa = (ident, map) =>
+  !!ident &&
+  ident.filas === map.rows &&
+  ident.cols === map.cols &&
+  ident.minas === map.mines &&
+  (!ident.nombre || norm(ident.nombre) === norm(map.name))
+
+/** Casilla que devuelve el juego → casilla del tablero: cero revelado, número revelado o mina revelada lisa (sin recompensa). */
+export const celdaDeJuego = (c) => (c.mina ? { t: 'X' } : c.v === 0 ? { t: 'zero' } : { t: 'num', v: c.v })
+
+/** Los cambios de tablero que produce un disparo: [{ r, c, cell }] con r/c desde 0. */
+export const celdasDeDisparo = (p) => p.celdas.map((c) => ({ r: c.fila - 1, c: c.col - 1, cell: celdaDeJuego(c) }))
+
+export const claveRC = (fila, col) => `${fila},${col}`
+const kP = (w) => `p${w.fila},${w.col}` // misma clave que keyP de Registrar.jsx
+
+/** Disparos del juego por casilla central. */
+export const porRC = (shots) => new Map(shots.map((s) => [claveRC(s.fila, s.col), s]))
+
+/**
+ * Filas del plan que se marcarán «No disparado» al aprobar: sin disparo del juego, sin SP escrito a mano y sin cerrar.
+ * `reg` es la hoja de registro (sp, skip, results).
+ */
+export function filasSinDisparar(plan, reg, shots) {
+  const mapa = porRC(shots)
+  return plan.filter((w) => {
+    const k = kP(w)
+    const res = reg.results?.[k]
+    if (mapa.has(claveRC(w.fila, w.col)) || reg.skip?.[k]) return false
+    if (res && (res.guardado || res.duplicado)) return false
+    return String(reg.sp?.[k] ?? '').trim() === ''
+  })
+}
+
+/** «3 ejecutados · 1 extra · 2 del plan sin disparar» */
+export function resumenJuego(plan, reg, shots) {
+  const mapa = porRC(shots)
+  const ejecutados = plan.filter((w) => mapa.has(claveRC(w.fila, w.col))).length
+  return { total: shots.length, ejecutados, extra: shots.length - ejecutados, sinDisparar: filasSinDisparar(plan, reg, shots).length }
+}
+
+// ---- lo que había en cada casilla antes de pintar un disparo (para poder rechazarlo, incluso tras recargar la página) ----
+export function leerAntes() {
+  try {
+    const d = JSON.parse(leer(ANTES_KEY) || '{}')
+    return d && typeof d === 'object' ? d : {}
+  } catch {
+    return {}
+  }
+}
+const MAX_ANTES = 60
+export function guardarAntes(id, lista) {
+  const d = leerAntes()
+  d[id] = lista
+  const ids = Object.keys(d)
+  for (const x of ids.slice(0, Math.max(0, ids.length - MAX_ANTES))) delete d[x]
+  escribir(ANTES_KEY, JSON.stringify(d))
+}
+export function borrarAntes(ids) {
+  const d = leerAntes()
+  for (const id of ids) delete d[id]
+  escribir(ANTES_KEY, Object.keys(d).length ? JSON.stringify(d) : '')
+}
+
+/** Cambios que devuelven el tablero a como estaba antes de pintar estos disparos (el último pintado se deshace primero). */
+export function cambiosParaRechazar(shots, antes) {
+  const out = []
+  for (const p of [...shots].reverse()) for (const x of antes[p.id] || []) out.push({ r: x.r, c: x.c, cell: x.cell ?? null })
+  return out
+}

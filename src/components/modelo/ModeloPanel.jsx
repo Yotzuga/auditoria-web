@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Crosshair, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useModelo } from '../../lib/useModelo'
+import { useJuego } from '../../lib/useJuego'
+import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, guardarAntes, leerAntes, loadScriptFlag, mismoMapa, saveScriptFlag } from '../../lib/juego'
 import { hhmm } from '../../lib/modelo'
 import { revisar } from '../../lib/reglas'
 import { MotorApagado, PideToken } from './Estado'
@@ -10,6 +12,7 @@ import Ranking from './Ranking'
 import { emptyReg } from './Registrar'
 import Resumen from './Resumen'
 import Completar from './Completar'
+import { EstadoScript, MapaDistinto, ModoScriptToggle } from './ModoScript'
 import Pago from './Pago'
 import { Spinner, StatusStrip } from './ui'
 
@@ -20,7 +23,7 @@ const k = (r, c) => `${r},${c}`
  * Panel lateral «Modelo»: habla con el motor local (bm2.py servir) sobre el tablero tal como se ve en pantalla.
  * `onOverlay` recibe lo que el tablero debe resaltar (casillas seguras, plan numerado, ventana elegida).
  */
-export default function ModeloPanel({ map, active = true, onGo, onOverlay, completar }) {
+export default function ModeloPanel({ map, active = true, onGo, onOverlay, completar, setCells }) {
   // Se queda montado (oculto) al volver a Auditoría: así no se pierde el plan, ni el SP que ya escribiste en Plan.
   const m = useModelo(map, active)
   const [tab, setTab] = useState('Revisar')
@@ -29,9 +32,75 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
   const [focus, setFocus] = useState(null) // { r, c, w: ventana de la API, n }
   const [reg, setReg] = useState(emptyReg)
 
+  // ---- Modo script: las dinamitas que disparas en el juego llegan por el motor (buzón) y se dibujan en el tablero ----
+  const [scriptOn, setScriptOn] = useState(loadScriptFlag)
+  const cambiaScript = (v) => {
+    saveScriptFlag(v)
+    setScriptOn(v)
+  }
+
   const { status, revisa, rank, lastRank, lastRetro, rankStale } = m
   const rev = revisa // fresco (mismo tablero)
   const planKey = lastRank?.analizado
+
+  const J = useJuego({ enabled: scriptOn && status === 'ok', server: m.server, token: m.token })
+  const mapRef = useRef(map)
+  mapRef.current = map
+  const aplicados = useRef(new Set(Object.keys(leerAntes()))) // disparos ya dibujados (se recuerdan al recargar la página)
+  const [verAplic, setVerAplic] = useState(0)
+  const { rows: mr, cols: mc, mines: mm, name: mn } = map
+  // los de este mapa que ya están dibujados (a la espera de aprobar) y los que son de otro mapa
+  const propios = useMemo(
+    () => J.pendientes.filter((p) => aplicados.current.has(p.id) && mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [J.pendientes, mr, mc, mm, mn, verAplic],
+  )
+  const ajenos = useMemo(() => J.pendientes.filter((p) => !mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn })), [J.pendientes, mr, mc, mm, mn])
+
+  // llega un disparo de este mapa: se dibuja (solo lo disparado, sin correcciones) y se pasa a Plan para aprobarlo
+  useEffect(() => {
+    if (!scriptOn || status !== 'ok') return
+    const nuevos = J.pendientes.filter((p) => !aplicados.current.has(p.id) && mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn }))
+    if (!nuevos.length) return
+    const cells = mapRef.current.cells
+    const cambios = []
+    for (const p of nuevos) {
+      const lista = celdasDeDisparo(p)
+      guardarAntes(p.id, lista.map((x) => ({ r: x.r, c: x.c, cell: cells[`${x.r},${x.c}`] ?? null })))
+      aplicados.current.add(p.id)
+      cambios.push(...lista)
+    }
+    setCells(cambios)
+    setVerAplic((v) => v + 1)
+    setTab('Plan')
+  }, [J.pendientes, scriptOn, status, mr, mc, mm, mn, setCells])
+
+  // sacar del buzón (y olvidar) los disparos que se aprueban o se rechazan
+  const olvidar = useCallback((ids) => {
+    borrarAntes(ids)
+    ids.forEach((id) => aplicados.current.delete(id))
+    setVerAplic((v) => v + 1)
+  }, [])
+  const aprobado = useCallback(
+    async (ids) => {
+      if (!(await J.descartar(ids))) return m.setError({ text: 'Se guardó, pero no se pudo avisar al motor para vaciar el buzón. Se ignorará al reintentar.' })
+      olvidar(ids)
+    },
+    [J, olvidar, m],
+  )
+  const rechazar = useCallback(async () => {
+    const ids = propios.map((p) => p.id)
+    if (!(await J.descartar(ids))) {
+      m.setError({ text: 'No se pudo avisar al motor para descartar los disparos. Reintenta.' })
+      return false
+    }
+    const cambios = cambiosParaRechazar(propios, leerAntes())
+    if (cambios.length) setCells(cambios)
+    olvidar(ids)
+    return true
+  }, [propios, J, olvidar, setCells, m])
+  const juego = useMemo(() => ({ shots: propios, aprobado, rechazar }), [propios, aprobado, rechazar])
+  const mapaDistinto = scriptOn && status === 'ok' && !!J.script?.conectado && !!J.script.mapa && !mismoMapa(J.script.mapa, map)
 
   // un plan nuevo (o otro mapa) empieza una hoja de registro limpia
   useEffect(() => setReg(emptyReg()), [planKey, map.id])
@@ -53,12 +122,17 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
           badges[k(w.fila - 1, w.col - 1)] = i + 1
         })
       }
+      // disparos del juego sin aprobar: borde punteado en las casillas que abrieron y «D1, D2…» en el centro
+      propios.forEach((p, i) => {
+        for (const c of p.celdas) rings[k(c.fila - 1, c.col - 1)] = 'prev'
+        badges[k(p.fila - 1, p.col - 1)] = `D${i + 1}`
+      })
       if (focus?.w) {
         for (let r = focus.w.f0; r <= focus.w.f1; r++) for (let c = focus.w.c0; c <= focus.w.c1; c++) win.push(k(r - 1, c - 1))
       }
     }
     return { rings, badges, win }
-  }, [active, status, rev, lastRank, tab, focus])
+  }, [active, status, rev, lastRank, tab, focus, propios])
   useEffect(() => onOverlay?.(overlay), [overlay, onOverlay])
   useEffect(() => () => onOverlay?.(null), [onOverlay])
 
@@ -68,6 +142,8 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
   }
 
   const calc = async (o = orden, ir = true) => {
+    // recalcular reemplaza la foto base del tablero: con disparos del juego sin aprobar, su S se perdería
+    if (propios.length) return m.setError({ text: 'Aprueba o rechaza los disparos del juego antes de recalcular el plan.' })
     const d = await m.calcPlan(umbral, o)
     if (d && ir) setTab('Plan')
   }
@@ -122,6 +198,8 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
             </div>
             <span className="truncate font-num text-[11px] text-ink-3">{sub}</span>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+          <ModoScriptToggle on={scriptOn} onChange={cambiaScript} />
           <button
             type="button"
             onClick={() => (off || auth ? m.connect() : (m.doRevisa(), m.doRetro()))}
@@ -131,7 +209,9 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
             {m.busy.revisa || status === 'checking' ? <Spinner size={14} /> : <RefreshCw size={14} />}
             Recalcular
           </button>
+          </div>
         </div>
+        {status === 'ok' && <EstadoScript on={scriptOn} script={J.script} mismo={mismoMapa(J.script?.mapa, map)} nombre={map.name} recibidos={propios.length} ultima={propios.at(-1)?.recibido} />}
         <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-bg p-1">
           {TABS.map((t) => (
             <button
@@ -176,6 +256,8 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
               </div>
             )}
 
+            {mapaDistinto && <MapaDistinto juego={J.script.mapa} map={map} ajenos={ajenos.length} onRetry={J.refrescar} onIgnore={() => J.descartar(ajenos.map((p) => p.id))} />}
+
             {(tab === 'Revisar' || tab === 'Plan') && <Completar completar={completar} />}
 
             {tab === 'Revisar' && (rev ? <Revisar d={rev} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} huecos={huecos} /> : m.lastRevisa && <Revisar d={m.lastRevisa} onGo={onGo} onPlan={() => calc()} planning={m.busy.rank} huecos={huecos} />)}
@@ -195,8 +277,11 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
                 onFocus={onFocus}
                 onTab={setTab}
                 mapaNombre={map.name}
+                juego={juego}
                 registro={{
                   retro: lastRetro,
+                  retroFresh: !!m.retro,
+                  juegoShots: propios,
                   reg,
                   setReg,
                   saveShots: m.saveShots,

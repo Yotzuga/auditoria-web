@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { CircleAlert, Crosshair, ListChecks, Minus, MousePointerClick, OctagonAlert, Plus, RefreshCw, Save, TrendingUp } from 'lucide-react'
 import { Cta, Empty, Note, Spinner, card, rcText } from './ui'
-import { Banners, Detectados, Manual, PlanRow, keyP, useRegistro } from './Registrar'
+import { Banners, Detectados, Manual, PlanRow, keyD, keyP, limpiarJuego, useRegistro } from './Registrar'
+import { BandaVistaPrevia, BarraAprobar } from './ModoScript'
+import { claveRC, filasSinDisparar, porRC, resumenJuego } from '../../lib/juego'
 
 function Stale({ onRecalc, busy }) {
   return (
@@ -108,7 +111,7 @@ function Umbral({ value, onChange }) {
 }
 
 /** Pestaña «Plan»: los disparos sin solapes, con su SP real para registrarlos ahí mismo (Enter: siguiente · Ctrl Enter: guardar). */
-export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canCalc, focus, onFocus, onTab, mapaNombre, registro }) {
+export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canCalc, focus, onFocus, onTab, mapaNombre, registro, juego }) {
   const R = useRegistro({ ...registro, plan: rank?.plan || [] })
   const { reg, setReg, onGo, board } = registro
   const plan = rank?.plan || []
@@ -118,12 +121,57 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
   const changed = rank && umbral !== rank.umbral
   const pick = (w) => onFocus(w)
 
+  // ---- Modo script: disparos del juego ya dibujados en el tablero, a la espera de «Aprobar jugada» ----
+  const shots = juego?.shots || []
+  const shotsMap = porRC(shots)
+  const [aprobando, setAprobando] = useState(false)
+  const detectadosAhora = registro.retro?.retroalimentacion?.sin_registrar || []
+  // dónde se guardará cada disparo del juego: fila del plan, «detectado» o extra (null = el motor aún no lo detectó)
+  const claveDe = (s) => {
+    const w = plan.find((x) => x.fila === s.fila && x.col === s.col)
+    if (w) return keyP(w)
+    const d = detectadosAhora.find((x) => x.foto === 0 && x.fila === s.fila && x.col === s.col)
+    if (d) return keyD(d)
+    const e = reg.extra.find((x) => x.jid === s.id)
+    return e ? `e${e.id}` : null
+  }
+  const sinClave = shots.filter((s) => !claveDe(s)).length
+  const bloqueo = !rank
+    ? 'Sin plan guardado no se puede aprobar: rechaza, calcula el plan y vuelve a disparar.'
+    : sinClave
+    ? `Esperando que el motor detecte ${sinClave} ${sinClave === 1 ? 'disparo' : 'disparos'}…`
+    : R.problems.length
+      ? 'Revisa el SP marcado en rojo antes de aprobar.'
+      : null
+
+  const aprobar = async () => {
+    if (aprobando || bloqueo || !shots.length) return
+    setAprobando(true)
+    // lo que se planeó y no se disparó queda como «No disparado» (lo que disparas manda; el plan es una referencia)
+    const sin = filasSinDisparar(plan, reg, shots)
+    if (sin.length) setReg((r) => ({ ...r, skip: { ...r.skip, ...Object.fromEntries(sin.map((w) => [keyP(w), true])) } }))
+    const claves = shots.map(claveDe)
+    const antes = reg.results
+    const out = await R.doSave()
+    const listo = (k, res) => !!(res?.[k]?.guardado || res?.[k]?.duplicado)
+    if ((!out || !out.error) && claves.every((k) => listo(k, out.results) || listo(k, antes))) await juego.aprobado(shots.map((s) => s.id))
+    setAprobando(false)
+  }
+  const rechazar = async () => {
+    if (aprobando) return
+    setAprobando(true)
+    const ok = await juego.rechazar()
+    if (ok) setReg(limpiarJuego)
+    setAprobando(false)
+  }
+
   // Enter → siguiente SP · Shift+Enter → anterior · Ctrl+Enter → guardar
   const onKeyDown = (e) => {
     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault()
-      R.doSave()
+      if (shots.length) aprobar()
+      else R.doSave()
       return
     }
     if (!e.target.matches?.('input[data-sp]')) return
@@ -142,6 +190,7 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
   return (
     <div className="contents" onKeyDown={onKeyDown}>
       <Banners reg={reg} R={R} />
+      {shots.length > 0 && <BandaVistaPrevia n={shots.length} />}
       {sinPlan ? (
         <Empty
           icon={Crosshair}
@@ -199,7 +248,7 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
                     <span className="w-[72px] shrink-0" />
                   </div>
                   {plan.map((w, i) => (
-                    <PlanRow key={`${w.fila},${w.col}`} w={w} i={i} reg={reg} setReg={setReg} onGo={onGo} on={focus?.r === w.fila - 1 && focus?.c === w.col - 1} onPick={pick} />
+                    <PlanRow key={`${w.fila},${w.col}`} w={w} i={i} reg={reg} setReg={setReg} onGo={onGo} on={focus?.r === w.fila - 1 && focus?.c === w.col - 1} onPick={pick} juego={shotsMap.get(claveRC(w.fila, w.col))} />
                   ))}
                   <p className="px-1 pt-1 text-[11px] text-ink-3">Enter: siguiente · Ctrl Enter: guardar</p>
                 </div>
@@ -209,7 +258,7 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
         </>
       )}
 
-      <Detectados R={R} reg={reg} setReg={setReg} onGo={onGo} onPick={pick} />
+      <Detectados R={R} reg={reg} setReg={setReg} onGo={onGo} onPick={pick} juegoMap={shotsMap} />
       <Manual reg={reg} setReg={setReg} board={board} />
 
       {rank?.motor?.convergio === false && (
@@ -223,9 +272,13 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
       )}
 
       <div className="pointer-events-none sticky -bottom-5 -mx-1 mt-auto flex flex-col gap-2.5 bg-gradient-to-t from-surface from-75% to-transparent px-1 pb-5 pt-4 [&>*]:pointer-events-auto">
-        <Cta icon={Save} onClick={R.doSave} busy={R.saving} disabled={!R.pending.length || R.problems.length > 0}>
-          {R.saving ? 'Guardando…' : R.pending.length ? `Guardar ${R.pending.length} ${R.pending.length === 1 ? 'disparo' : 'disparos'} y actualizar modelo` : 'Escribe el SP de lo que disparaste'}
-        </Cta>
+        {shots.length > 0 ? (
+          <BarraAprobar resumen={resumenJuego(plan, reg, shots)} busy={aprobando || R.saving} bloqueo={bloqueo} onAprobar={aprobar} onRechazar={rechazar} />
+        ) : (
+          <Cta icon={Save} onClick={R.doSave} busy={R.saving} disabled={!R.pending.length || R.problems.length > 0}>
+            {R.saving ? 'Guardando…' : R.pending.length ? `Guardar ${R.pending.length} ${R.pending.length === 1 ? 'disparo' : 'disparos'} y actualizar modelo` : 'Escribe el SP de lo que disparaste'}
+          </Cta>
+        )}
         <p className="px-1 text-center text-[11px] leading-snug text-ink-3">
           {R.warnRows.length
             ? `${R.warnRows.map(([, r]) => rcText(r.fila, r.col)).join(', ')} no se guardó: ordena el tablero y vuelve a guardar. Lo que escribiste se conserva.`
