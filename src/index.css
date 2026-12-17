@@ -31,7 +31,8 @@
   --color-r-mines: #a5b4fc;
   --color-r-gachas: #e879f9;
   --color-r-cartas: #fb8a6e;
-  --color-r-variado: #86efac;
+  --color-r-sp: #86efac;
+  --color-r-esencias: #67e8f9;
   --color-preview: #a855f7; /* disparos del juego dibujados en el tablero, a la espera de aprobar (no se parece al dorado de las sugerencias) */
   --color-model: #7dd3fc; /* panel Modelo */
   --color-model-soft: #7dd3fc14;

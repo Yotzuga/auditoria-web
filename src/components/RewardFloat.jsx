@@ -8,7 +8,7 @@ const GAP = 10 // aire entre la tarjeta y la casilla (ahí va la flechita)
 /**
  * Tarjeta flotante para elegir la recompensa de una mina recién revelada (⇧X) sin salir del modo Modelo.
  * Se ancla a la casilla seleccionada: arriba si hay sitio (flechita hacia abajo) o debajo si no.
- * Teclas 1–5 y Esc las atiende App; aquí solo clic y cierre al hacer clic fuera.
+ * Teclas 1–6 y Esc las atiende App; aquí solo clic y cierre al hacer clic fuera.
  */
 export default function RewardFloat({ cell, r, c, cx, top, bottom, boardW, zoneRef, onPick, onClose }) {
   const ref = useRef(null)

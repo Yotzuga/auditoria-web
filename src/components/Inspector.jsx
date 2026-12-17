@@ -71,7 +71,7 @@ function RewardPicker({ cell, onPick }) {
           <Sparkles size={14} className="text-accent" />
           <span className="text-[13px] font-semibold">¿Qué recompensa dio esta mina?</span>
         </div>
-        <span className="font-num text-[10px] text-ink-3">teclas 1–5</span>
+        <span className="font-num text-[10px] text-ink-3">teclas 1–6</span>
       </div>
       <div className="flex gap-[7px]">
         {REWARDS.map((r) => {

@@ -156,9 +156,9 @@ export default function App() {
       const digit = DIGIT.exec(e.code)
       if (digit) {
         const n = Number(digit[1])
-        // en una mina revelada, 1–5 eligen la recompensa
-        if (cell?.t === 'X' && !e.shiftKey && n >= 1 && n <= 5) {
-          const ids = ['plinko', 'mines', 'gachas', 'cartas', 'variado']
+        // en una mina revelada, 1–6 eligen la recompensa
+        if (cell?.t === 'X' && !e.shiftKey && n >= 1 && n <= 6) {
+          const ids = ['plinko', 'mines', 'gachas', 'cartas', 'sp', 'esencias']
           e.preventDefault()
           setPicker(null)
           return set({ t: 'X', reward: ids[n - 1] })

@@ -49,7 +49,7 @@ Códigos de casilla (separados por espacio, una cadena por fila):
 | `1`–`8` | número revelado |
 | `k1`–`k8` | número conocido (sin revelar) |
 | `x` | mina identificada |
-| `X` | mina revelada; con sufijo = recompensa: `Xp` Plinko, `Xm` Mines, `Xg` Gachas, `Xc` Cartas, `Xv` Variado |
+| `X` | mina revelada; con sufijo = recompensa: `Xp` Plinko, `Xm` Mines, `Xg` Gachas, `Xc` Cartas, `Xs` SP, `Xe` Esencias (`Xv`, el antiguo Variado, se lee como SP) |
 | `r` | posible mina |
 | `q` | posible nº (`-` blanco) |
 | `w` | nº seguro (`#`) |

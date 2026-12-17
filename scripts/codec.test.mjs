@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 // ida y vuelta por casilla
 const cells = [null,{t:'zero'},{t:'num',v:5},{t:'known',v:3},{t:'x'},{t:'X'},{t:'X',reward:'gachas'},{t:'O'},{t:'dash'},{t:'hash'},{t:'red'}]
 for (const c of cells) assert.deepEqual(decodeCell(encodeCell(c)), c, JSON.stringify(c))
-for (const r of ['plinko','mines','gachas','cartas','variado']) assert.deepEqual(decodeCell(encodeCell({t:'X',reward:r})), {t:'X',reward:r})
+assert.deepEqual(decodeCell('Xv'), { t: 'X', reward: 'sp' }) // el antiguo Variado se lee como SP
+assert.equal(encodeCell({ t: 'X', reward: 'sp' }), 'Xs')
+assert.equal(encodeCell({ t: 'X', reward: 'esencias' }), 'Xe')
+for (const r of ['plinko','mines','gachas','cartas','sp','esencias']) assert.deepEqual(decodeCell(encodeCell({t:'X',reward:r})), {t:'X',reward:r})
 assert.equal(decodeCell('z'), undefined); assert.equal(decodeCell('k9'), undefined); assert.equal(decodeCell('Xz'), undefined); assert.equal(decodeCell('9'), undefined)
 // estado completo
 const st = { currentId: '2', maps: [

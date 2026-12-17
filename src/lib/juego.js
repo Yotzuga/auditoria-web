@@ -45,10 +45,10 @@ export const mismoMapa = (ident, map) => estadoMapa(ident, map) === 'ok'
 
 /**
  * Lo que el juego llama «rewardKind» de una mina → la recompensa de Auditoría (la de la ventana Recompensas).
- * El SP y el polvo (esencias) están fusionados en «Variado». Un tipo desconocido no se inventa: la mina queda sin recompensa
+ * SP y polvo (esencias) son recompensas distintas: solo «sp» da SP. Un tipo desconocido no se inventa: la mina queda sin recompensa
  * (la eliges tú con el selector, como siempre).
  */
-const RECOMPENSA = { plinko: 'plinko', mines: 'mines', gacha: 'gachas', polvo: 'variado', sp: 'variado' }
+const RECOMPENSA = { plinko: 'plinko', mines: 'mines', gacha: 'gachas', polvo: 'esencias', sp: 'sp' }
 export const recompensaDeJuego = (premio) => {
   const p = norm(premio)
   return p.startsWith('card') ? 'cartas' : RECOMPENSA[p] || null

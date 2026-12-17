@@ -54,7 +54,7 @@ export function describe(cell) {
 export function stats(map) {
   let x = 0
   let X = 0
-  const rewards = { plinko: 0, mines: 0, gachas: 0, cartas: 0, variado: 0 }
+  const rewards = { plinko: 0, mines: 0, gachas: 0, cartas: 0, sp: 0, esencias: 0 }
   for (const cell of Object.values(map.cells)) {
     if (cell.t === 'x') x++
     else if (cell.t === 'X') {

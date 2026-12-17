@@ -6,7 +6,7 @@ O posible mina, R '-' rojo, K '-' negro (cero revelado), W '-' blanco (cero dedu
 
 Lo que grid.py no tiene (y mapas.json sí) se devuelve aparte:
   known[(f, c)]   = n   número ya deducido en una casilla sin revelar (código k1-k8)
-  rewards[(f, c)] = 'plinko' | 'mines' | 'gachas' | 'cartas' | 'variado'   (minas X con recompensa)
+  rewards[(f, c)] = 'plinko' | 'mines' | 'gachas' | 'cartas' | 'sp' | 'esencias'   (minas X con recompensa)
 
 Uso:
     from mapas_json import load_map
@@ -19,7 +19,7 @@ import json
 import re
 import sys
 
-REWARD = {'p': 'plinko', 'm': 'mines', 'g': 'gachas', 'c': 'cartas', 'v': 'variado'}
+REWARD = {'p': 'plinko', 'm': 'mines', 'g': 'gachas', 'c': 'cartas', 's': 'sp', 'e': 'esencias', 'v': 'sp'}
 
 
 def decode(tok):
@@ -36,7 +36,7 @@ def decode(tok):
         return ('M', 'x'), None, None
     if tok == 'X':
         return ('M', 'X'), None, None
-    if re.fullmatch(r'X[pmgcv]', tok):
+    if re.fullmatch(r'X[pmgcsev]', tok):
         return ('M', 'X'), None, REWARD[tok[1]]
     if tok == 'r':
         return ('O', None), None, None

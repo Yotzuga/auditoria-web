@@ -19,8 +19,9 @@
 //
 // Las estadísticas (marcadas, reveladas, total, recompensas, estado) NO se guardan: se calculan.
 
-const REWARD_CODE = { plinko: 'p', mines: 'm', gachas: 'g', cartas: 'c', variado: 'v' }
+const REWARD_CODE = { plinko: 'p', mines: 'm', gachas: 'g', cartas: 'c', sp: 's', esencias: 'e' }
 const CODE_REWARD = Object.fromEntries(Object.entries(REWARD_CODE).map(([k, v]) => [v, k]))
+CODE_REWARD.v = 'sp' // «Xv» (el antiguo Variado) se sigue leyendo, como SP
 
 export const FORMAT_VERSION = 1
 
@@ -48,7 +49,7 @@ export function decodeCell(tok) {
   if (/^k[1-8]$/.test(tok)) return { t: 'known', v: Number(tok[1]) }
   if (tok === 'x') return { t: 'x' }
   if (tok === 'X') return { t: 'X' }
-  if (/^X[pmgcv]$/.test(tok)) return { t: 'X', reward: CODE_REWARD[tok[1]] }
+  if (/^X[pmgcsev]$/.test(tok)) return { t: 'X', reward: CODE_REWARD[tok[1]] }
   if (tok === 'r') return { t: 'O' }
   if (tok === 'q') return { t: 'dash' }
   if (tok === 'w') return { t: 'hash' }

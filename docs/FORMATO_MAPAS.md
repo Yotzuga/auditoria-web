@@ -20,7 +20,7 @@ Lector listo para Python: `mapas_json.py` (devuelve el mismo `g[(fila, col)] = (
       "tablero": [
         "0 1 k2 w x .",
         "q e r Xg X .",
-        "8 . . . . Xv"
+        "8 . . . . Xs"
       ]
     }
   }
@@ -52,7 +52,7 @@ Fila 1 = primera cadena, columna 1 = primer código (índices desde 1, como en l
 | `k1`–`k8` | Número **conocido** en casilla sin revelar (seguro, valor deducido) | *(nuevo)* | `H` + `known[(f,c)] = n` |
 | `x` | Mina identificada (marcada, aún sin reventar) | `x` | `M`, val `'x'` |
 | `X` | Mina revelada (reventada) | `X` | `M`, val `'X'` |
-| `Xp` `Xm` `Xg` `Xc` `Xv` | Mina revelada + recompensa: **p**linko, **m**ines, **g**achas, **c**artas, **v**ariado | `X` | `M` `'X'` + `rewards[(f,c)]` |
+| `Xp` `Xm` `Xg` `Xc` `Xs` `Xe` | Mina revelada + recompensa: **p**linko, **m**ines, **g**achas, **c**artas, **s**p, **e**sencias (`Xv`, el antiguo Variado, se lee como SP) | `X` | `M` `'X'` + `rewards[(f,c)]` |
 | `r` | Posible mina | `O` | `O` |
 | `q` | Posible nº / cero deducido | `-` blanco | `W` |
 | `w` | Nº seguro (valor desconocido) | `#` | `H` |
