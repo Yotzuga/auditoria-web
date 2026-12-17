@@ -24,7 +24,27 @@ function Orden({ value, onChange, busy }) {
   )
 }
 
-export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo, onOrden, calc }) {
+function PagoModelo({ value, onChange, busy }) {
+  const opts = [['lineal', 'Lineal'], ['estructural', 'Estructural']]
+  return (
+    <div role="group" aria-label="Modelo de pago" className="flex items-center gap-1 rounded-[10px] border border-line bg-bg p-1">
+      {opts.map(([v, l]) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={value === v}
+          disabled={busy}
+          onClick={() => value !== v && onChange(v)}
+          className={`h-7 rounded-md px-2.5 text-xs ${value === v ? 'bg-surface-2 font-semibold text-ink' : 'font-medium text-ink-2 hover:text-ink'} disabled:opacity-60`}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo, onOrden, onPago, calc }) {
   if (!rank) {
     return (
       <>
@@ -48,6 +68,18 @@ export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo,
         </div>
         <Orden value={rank.orden || 'sp'} onChange={onOrden} busy={calc} />
       </div>
+      <div className="flex items-center justify-between gap-3 px-0.5">
+        <span className="text-xs text-ink-3">Modelo de pago</span>
+        <PagoModelo value={rank.modelo_pago || 'lineal'} onChange={onPago} busy={calc} />
+      </div>
+      {rank.estructural && (
+        <span className="px-0.5 text-[11px] leading-relaxed text-ink-3">
+          {rank.estructural.mu_por_mina_sp == null
+            ? 'Estructural: aún no hay disparos con minas SP marcadas, así que las minas suman 0 SP. Aprueba disparos con la recompensa SP puesta y se estima solo.'
+            : `Estructural: 4·(S + seguras) + ${rank.estructural.mu_por_mina_sp} SP por mina SP (estimación con ${rank.estructural.minas_sp_vistas} minas SP). Chance de que una mina sea SP: ${Math.round(rank.estructural.q_sp * 100)}% (estimación).`}
+          {rank.estructural.sin_marcar > 0 && ` ⚠ ${rank.estructural.sin_marcar} disparos pagaron estrellas sin mina SP marcada.`}
+        </span>
+      )}
       <span className="px-0.5 text-[11px] text-ink-3">
         {rank.orden === 'p100' ? 'Ordenado por la probabilidad de llegar a 100 SP (el plan también cambia).' : 'Ordenado por SP esperado.'} Toca una fila para verla en el mapa.
       </span>
@@ -76,6 +108,9 @@ export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo,
               <span className="text-right font-num text-[13px] font-semibold">
                 {w.fuera_de_rango ? '≈' : ''}{Number(w.sp_esperado).toFixed(1)}
                 <span className="pl-0.5 text-[9px] font-normal text-ink-3">±{Number(w.margen95).toFixed(1)}</span>
+                {w.sp_esperado_estructural != null && (
+                  <span className="block text-[9px] font-normal text-ink-3">L {Number(w.sp_esperado_lineal).toFixed(0)} · E {Number(w.sp_esperado_estructural).toFixed(0)}</span>
+                )}
               </span>
               <span className="text-right font-num text-xs text-ink-2">{pct(w.p70)}</span>
               <span className={`text-right font-num text-xs ${rank.orden === 'p100' ? 'font-semibold text-ink' : 'text-ink-2'}`}>{pct(w.p100)}</span>

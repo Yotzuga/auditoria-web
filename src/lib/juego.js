@@ -23,6 +23,11 @@ const escribir = (k, v) => {
 export const loadScriptFlag = () => leer(FLAG_KEY) === '1'
 export const saveScriptFlag = (on) => escribir(FLAG_KEY, on ? '1' : '')
 
+// Modelo de pago del ranking: 'lineal' (SP = a + b·S) o 'estructural' (4·(S + seguras) + SP de minas SP)
+const PAGO_KEY = 'auditoria.modelo.pago'
+export const loadPago = () => (leer(PAGO_KEY) === 'estructural' ? 'estructural' : 'lineal')
+export const savePago = (p) => escribir(PAGO_KEY, p === 'estructural' ? 'estructural' : 'lineal')
+
 const norm = (t) => String(t ?? '').trim().toLowerCase()
 
 /**

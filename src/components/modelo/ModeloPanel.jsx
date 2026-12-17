@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Crosshair, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useModelo } from '../../lib/useModelo'
 import { useJuego } from '../../lib/useJuego'
-import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, guardarAntes, estadoMapa, leerAntes, loadScriptFlag, mismoMapa, saveScriptFlag } from '../../lib/juego'
+import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, guardarAntes, estadoMapa, leerAntes, loadPago, loadScriptFlag, mismoMapa, savePago, saveScriptFlag } from '../../lib/juego'
 import { hhmm } from '../../lib/modelo'
 import { revisar } from '../../lib/reglas'
 import { MotorApagado, PideToken } from './Estado'
@@ -29,6 +29,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
   const [tab, setTab] = useState('Revisar')
   const [umbral, setUmbral] = useState(76)
   const [orden, setOrden] = useState('sp') // cómo se ordena el ranking: 'sp' (SP esperado) | 'p100' (prob. de llegar a 100)
+  const [modeloPago, setModeloPago] = useState(loadPago) // modelo de pago: 'lineal' | 'estructural'
   const [focus, setFocus] = useState(null) // { r, c, w: ventana de la API, n }
   const [reg, setReg] = useState(emptyReg)
 
@@ -152,15 +153,20 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     onGo({ r: w.fila - 1, c: w.col - 1 })
   }
 
-  const calc = async (o = orden, ir = true) => {
+  const calc = async (o = orden, ir = true, p = modeloPago) => {
     // recalcular reemplaza la foto base del tablero: con disparos del juego sin aprobar, su S se perdería
     if (propios.length) return m.setError({ text: 'Aprueba o rechaza los disparos del juego antes de recalcular el plan.' })
-    const d = await m.calcPlan(umbral, o)
+    const d = await m.calcPlan(umbral, o, p)
     if (d && ir) setTab('Plan')
   }
   const cambiaOrden = (o) => {
     setOrden(o)
     calc(o, false)
+  }
+  const cambiaPago = (p) => {
+    savePago(p)
+    setModeloPago(p)
+    calc(orden, false, p)
   }
   // la pestaña Resumen lee todos los disparos: se pide al abrirla
   const { doResumen } = m
@@ -306,7 +312,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
                 }}
               />
             )}
-            {tab === 'Ranking' && <Ranking rank={lastRank} focus={focus} onFocus={onFocus} onTab={setTab} pagoSlot={pago} modelo={modeloObj} onOrden={cambiaOrden} calc={m.busy.rank} />}
+            {tab === 'Ranking' && <Ranking rank={lastRank} focus={focus} onFocus={onFocus} onTab={setTab} pagoSlot={pago} modelo={modeloObj} onOrden={cambiaOrden} onPago={cambiaPago} calc={m.busy.rank} />}
             {tab === 'Resumen' && <Resumen d={m.resumen} busy={m.busy.resumen} onReload={doResumen} mapaNombre={map.name} />}
           </>
         )}
