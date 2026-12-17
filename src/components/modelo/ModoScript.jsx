@@ -121,9 +121,9 @@ export function MapaDistinto({ juego, map, ajenos, onRetry, onIgnore, onVincular
 /** Banda de vista previa: hay disparos del juego dibujados en el tablero esperando tu aprobación. */
 export function BandaVistaPrevia({ n }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-dashed border-accent-mid bg-accent-soft/30 px-3.5 py-3">
-      <span className="mt-px flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft">
-        <Terminal size={14} className="text-accent" />
+    <div className="flex items-start gap-3 rounded-xl border border-dashed border-preview/60 bg-preview/10 px-3.5 py-3">
+      <span className="mt-px flex size-7 shrink-0 items-center justify-center rounded-full bg-preview/20">
+        <Terminal size={14} className="text-preview" />
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-[13px] font-semibold">{n === 1 ? '1 disparo nuevo del juego' : `${n} disparos nuevos del juego`}</span>

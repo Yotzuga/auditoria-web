@@ -32,6 +32,7 @@
   --color-r-gachas: #e879f9;
   --color-r-cartas: #fb8a6e;
   --color-r-variado: #86efac;
+  --color-preview: #a855f7; /* disparos del juego dibujados en el tablero, a la espera de aprobar (no se parece al dorado de las sugerencias) */
   --color-model: #7dd3fc; /* panel Modelo */
   --color-model-soft: #7dd3fc14;
   --color-model-strong: #7dd3fc2e;
