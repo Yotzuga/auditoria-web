@@ -110,6 +110,9 @@ fórmula real del juego: SP = 4·(S + seguras) + lo que pagan las minas SP. El p
 La escucha del juego está siempre activa: las dinamitas que manda el script de Tampermonkey se dibujan en **morado** en el
 mapa vinculado; se guardan con **Aprobar jugada** o se deshacen con **Rechazar**. Los picos (madera, hierro, diamante,
 martillo y taladro) se dibujan directo en el tablero: son exploración y no entran en el plan (`Ctrl Z` los deshace).
+
+La pestaña **Picos** sugiere dónde usar madera, hierro o diamante: las celdas que más afinan el SP esperado de las
+ventanas de dinamita de alrededor, con el neto de cada pico y si están listos o en cooldown (lo manda el script).
 Cada mapa se vincula una vez con el botón **Vincular con «nombre»**. El nombre lo pones tú al crear el mapa
 (la app propone `Mapa N`).
 

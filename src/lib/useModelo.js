@@ -22,6 +22,7 @@ export function useModelo(map, active) {
   const [rank, setRank] = useState(null) // { d, key }
   const [retro, setRetro] = useState(null) // { d, key } — respuesta de /modelo con retroalimentación
   const [resumen, setResumen] = useState(null) // respuesta de /resumen (todos los disparos; no depende del tablero)
+  const [explora, setExplora] = useState(null) // { d, key } — dónde picar (madera, hierro, diamante)
   const [busy, setBusy] = useState({}) // { revisa, rank, retro, save }
   const [error, setError] = useState(null) // { text, inconsistencias? }
 
@@ -47,6 +48,7 @@ export function useModelo(map, active) {
     setRevisa(null)
     setRank(loadPlan(mapId, planFirma(mapRef.current))) // el plan guardado de este mapa (si la pestaña se recargó); sale como «tablero cambió» hasta recalcular
     setRetro(null)
+    setExplora(null)
     setError(null)
   }, [mapId])
 
@@ -159,6 +161,14 @@ export function useModelo(map, active) {
     [req, doRetro, mapId],
   )
 
+  /** Dónde picar con madera, hierro o diamante (no guarda nada). */
+  const doExplora = useCallback(async () => {
+    const k = keyRef.current
+    const d = await req('explora', '/explora', { ...boardBody(mapRef.current), precision: 'normal' })
+    if (d && keyRef.current === k) setExplora({ d, key: k })
+    return d
+  }, [req])
+
   /** Totales de todos los disparos (general, por mapa, por tramo y por fecha). */
   const doResumen = useCallback(async () => {
     const d = await req('resumen', '/resumen', undefined, { quiet: true, errors: true })
@@ -196,12 +206,13 @@ export function useModelo(map, active) {
 
   return {
     server, token, status, lastTry, offMsg, authMsg, busy, error, setError,
-    revisa: fresh(revisa), rank: fresh(rank), retro: fresh(retro),
+    revisa: fresh(revisa), rank: fresh(rank), retro: fresh(retro), explora: fresh(explora),
     resumen,
-    lastRevisa: revisa?.d || null, lastRank: rank?.d || null, lastRetro: retro?.d || null,
+    lastRevisa: revisa?.d || null, lastRank: rank?.d || null, lastRetro: retro?.d || null, lastExplora: explora?.d || null,
+    exploraStale: !!explora && explora.key !== key,
     rankStale: !!rank && rank.key !== key,
     revisaStale: !!revisa && revisa.key !== key,
     key,
-    connect, doRevisa, doRetro, doResumen, calcPlan, saveShots, importHistory, setServer, setToken, forgetToken,
+    connect, doRevisa, doRetro, doResumen, doExplora, calcPlan, saveShots, importHistory, setServer, setToken, forgetToken,
   }
 }

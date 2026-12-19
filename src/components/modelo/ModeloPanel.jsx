@@ -14,9 +14,10 @@ import Resumen from './Resumen'
 import Completar from './Completar'
 import { EstadoScript, MapaDistinto, VincularMapa } from './ModoScript'
 import Pago from './Pago'
+import Picos from './Picos'
 import { Spinner, StatusStrip } from './ui'
 
-const TABS = ['Revisar', 'Plan', 'Ranking', 'Resumen']
+const TABS = ['Revisar', 'Plan', 'Ranking', 'Picos', 'Resumen']
 const k = (r, c) => `${r},${c}`
 
 /**
@@ -134,6 +135,12 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
       for (const c of rev?.casillas_seguras || []) rings[k(c.fila - 1, c.col - 1)] = 'safe'
       for (const c of rev?.minas_seguras || []) rings[k(c.fila - 1, c.col - 1)] = 'mine'
       for (const i of rev?.inconsistencias || []) rings[k(i.fila - 1, i.col - 1)] = 'bad'
+      if (tab === 'Picos' && m.lastExplora) {
+        m.lastExplora.celdas?.forEach((c, i) => {
+          rings[k(c.fila - 1, c.col - 1)] = 'safe'
+          badges[k(c.fila - 1, c.col - 1)] = i + 1
+        })
+      }
       if ((tab === 'Plan' || tab === 'Ranking') && lastRank) {
         const list = tab === 'Plan' ? lastRank.plan : lastRank.top
         list?.forEach((w, i) => {
@@ -151,7 +158,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
       }
     }
     return { rings, badges, win }
-  }, [active, status, rev, lastRank, tab, focus, propios])
+  }, [active, status, rev, lastRank, tab, focus, propios, m.lastExplora])
   useEffect(() => onOverlay?.(overlay), [overlay, onOverlay])
   useEffect(() => () => onOverlay?.(null), [onOverlay])
 
@@ -170,6 +177,15 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     setOrden(o)
     calc(o, false)
   }
+  // la pestaña Picos se calcula al abrirla y cada vez que cambia el tablero (si está abierta)
+  const { doExplora } = m
+  const exploraKey = m.key
+  useEffect(() => {
+    if (!(active && status === 'ok' && tab === 'Picos')) return
+    const t = setTimeout(() => doExplora(), 600)
+    return () => clearTimeout(t)
+  }, [active, status, tab, exploraKey, doExplora])
+
   // la pestaña Resumen lee todos los disparos: se pide al abrirla
   const { doResumen } = m
   useEffect(() => {
@@ -230,7 +246,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
           </div>
         </div>
         {status === 'ok' && <EstadoScript script={J.script} estado={estadoJuego} nombre={map.name} recibidos={propios.length} ultima={propios.at(-1)?.recibido} />}
-        <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-bg p-1">
+        <div role="tablist" className="grid grid-cols-5 gap-1 rounded-xl border border-line bg-bg p-1">
           {TABS.map((t) => (
             <button
               key={t}
@@ -314,6 +330,20 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
               />
             )}
             {tab === 'Ranking' && <Ranking rank={lastRank} focus={focus} onFocus={onFocus} onTab={setTab} pagoSlot={pago} onOrden={cambiaOrden} calc={m.busy.rank} />}
+            {tab === 'Picos' && (
+              <Picos
+                d={m.explora || m.lastExplora}
+                busy={m.busy.explora}
+                stale={m.exploraStale}
+                onCalc={doExplora}
+                picos={J.script?.picos}
+                focus={focus}
+                onFocus={(c) => {
+                  setFocus({ r: c.fila - 1, c: c.col - 1 })
+                  onGo({ r: c.fila - 1, c: c.col - 1 })
+                }}
+              />
+            )}
             {tab === 'Resumen' && <Resumen d={m.resumen} busy={m.busy.resumen} onReload={doResumen} mapaNombre={map.name} />}
           </>
         )}
