@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Crosshair, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useModelo } from '../../lib/useModelo'
 import { useJuego } from '../../lib/useJuego'
-import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, guardarAntes, estadoMapa, leerAntes, mismoMapa } from '../../lib/juego'
+import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, esDinamita, guardarAntes, estadoMapa, leerAntes, mismoMapa } from '../../lib/juego'
 import { hhmm } from '../../lib/modelo'
 import { revisar } from '../../lib/reglas'
 import { MotorApagado, PideToken } from './Estado'
@@ -46,7 +46,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
   const { rows: mr, cols: mc, mines: mm, name: mn } = map
   // los de este mapa que ya están dibujados (a la espera de aprobar) y los que son de otro mapa
   const propios = useMemo(
-    () => J.pendientes.filter((p) => aplicados.current.has(p.id) && mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn })),
+    () => J.pendientes.filter((p) => esDinamita(p) && aplicados.current.has(p.id) && mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [J.pendientes, mr, mc, mm, mn, verAplic],
   )
@@ -54,10 +54,23 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
   const ajenos = useMemo(() => J.pendientes.filter((p) => estadoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn }) === 'distinto'), [J.pendientes, mr, mc, mm, mn])
   const esperando = useMemo(() => J.pendientes.filter((p) => estadoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn }) === 'sin-vincular').length, [J.pendientes, mr, mc, mm, mn])
 
-  // llega un disparo de este mapa: se dibuja (solo lo disparado, sin correcciones) y se pasa a Plan para aprobarlo
+  // llega un pico de este mapa (madera, hierro, diamante, martillo, taladro): es exploración, así que se dibuja directo en el
+  // tablero y sale del buzón; no pasa por el plan ni por «Aprobar jugada» (Ctrl Z lo deshace si hiciera falta)
+  const picosVistos = useRef(new Set())
+  const descartarJ = J.descartar
   useEffect(() => {
     if (status !== 'ok') return
-    const nuevos = J.pendientes.filter((p) => !aplicados.current.has(p.id) && mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn }))
+    const picos = J.pendientes.filter((p) => !esDinamita(p) && !picosVistos.current.has(p.id) && mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn }))
+    if (!picos.length) return
+    picos.forEach((p) => picosVistos.current.add(p.id))
+    setCells(picos.flatMap(celdasDeDisparo))
+    descartarJ(picos.map((p) => p.id))
+  }, [J.pendientes, descartarJ, status, mr, mc, mm, mn, setCells])
+
+  // llega un disparo de dinamita de este mapa: se dibuja (solo lo disparado, sin correcciones) y se pasa a Plan para aprobarlo
+  useEffect(() => {
+    if (status !== 'ok') return
+    const nuevos = J.pendientes.filter((p) => esDinamita(p) && !aplicados.current.has(p.id) && mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn }))
     if (!nuevos.length) return
     const cells = mapRef.current.cells
     const cambios = []

@@ -108,7 +108,8 @@ Equivalencias: `$text-primary → ink`, `$text-secondary → ink-2`, `$text-mute
 El panel **Modelo** habla con el motor local (`python bm2.py servir`, `127.0.0.1:8787`). El pago se calcula con la
 fórmula real del juego: SP = 4·(S + seguras) + lo que pagan las minas SP. El plan toma las ventanas con SP esperado ≥ 75.
 La escucha del juego está siempre activa: las dinamitas que manda el script de Tampermonkey se dibujan en **morado** en el
-mapa vinculado; se guardan con **Aprobar jugada** o se deshacen con **Rechazar**.
+mapa vinculado; se guardan con **Aprobar jugada** o se deshacen con **Rechazar**. Los picos (madera, hierro, diamante,
+martillo y taladro) se dibujan directo en el tablero: son exploración y no entran en el plan (`Ctrl Z` los deshace).
 Cada mapa se vincula una vez con el botón **Vincular con «nombre»**. El nombre lo pones tú al crear el mapa
 (la app propone `Mapa N`).
 

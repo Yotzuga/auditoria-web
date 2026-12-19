@@ -1,6 +1,6 @@
 // Pruebas del Modo script (lo puro): identidad del mapa, casillas del juego → tablero, resumen de aprobación y rechazo.
 import assert from 'node:assert/strict'
-import { recompensaDeJuego, celdaDeJuego, celdasDeDisparo, cambiosParaRechazar, estadoMapa, filasSinDisparar, mismoMapa, resumenJuego } from '../src/lib/juego.js'
+import { recompensaDeJuego, celdaDeJuego, celdasDeDisparo, cambiosParaRechazar, esDinamita, estadoMapa, filasSinDisparar, mismoMapa, resumenJuego } from '../src/lib/juego.js'
 
 const map = { rows: 22, cols: 20, mines: 78, name: 'Mp64' }
 
@@ -18,6 +18,13 @@ assert.equal(estadoMapa(null, map), 'ninguno')
 assert.equal(mismoMapa(null, map), false)
 
 // --- casillas del juego → tablero: solo lo disparado, minas lisas (sin recompensa) ---
+// dinamita o pico de exploración (los pendientes viejos sin «pico» eran dinamitas)
+assert.equal(esDinamita({ pico: 5 }), true)
+assert.equal(esDinamita({}), true)
+assert.equal(esDinamita({ pico: 0 }), false)
+assert.equal(esDinamita({ pico: 4 }), false)
+assert.deepEqual(celdasDeDisparo({ pico: 2, celdas: [{ fila: 4, col: 8, v: 2, mina: false }] }), [{ r: 3, c: 7, cell: { t: 'num', v: 2 } }])
+
 assert.deepEqual(celdaDeJuego({ v: 0, mina: false }), { t: 'zero' })
 assert.deepEqual(celdaDeJuego({ v: 3, mina: false }), { t: 'num', v: 3 })
 // la recompensa de cada mina viene del juego (solo «sp» da SP; el polvo son «esencias»); lo desconocido queda sin recompensa

@@ -57,7 +57,10 @@ export const celdaDeJuego = (c) => {
   return reward ? { t: 'X', reward } : { t: 'X' }
 }
 
-/** Los cambios de tablero que produce un disparo: [{ r, c, cell }] con r/c desde 0. */
+/** Dinamita (pico 5) o pico de exploración (0 madera … 4 taladro). Los pendientes viejos no traen `pico`: eran dinamitas. */
+export const esDinamita = (p) => p?.pico == null || p.pico === 5
+
+/** Los cambios de tablero que produce un disparo o un pico: [{ r, c, cell }] con r/c desde 0. */
 export const celdasDeDisparo = (p) => p.celdas.map((c) => ({ r: c.fila - 1, c: c.col - 1, cell: celdaDeJuego(c) }))
 
 export const claveRC = (fila, col) => `${fila},${col}`
