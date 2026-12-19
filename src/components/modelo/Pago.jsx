@@ -49,7 +49,7 @@ function PlanVsReal({ cal }) {
             const d = r.SP - r.SP_esp
             return (
               <tr key={i} className="bg-surface-2/60">
-                <td className="rounded-l-md px-2 py-1.5 font-ui">Fila {r.fila} · Col {r.col}</td>
+                <td className="rounded-l-md px-2 py-1.5 font-ui">F {r.fila} · C {r.col}</td>
                 <td className="px-2 py-1.5 text-right text-ink-2">{r.S} / {f1(r.S_esp)}</td>
                 <td className="px-2 py-1.5 text-right text-ink-2">{r.SP} / {Math.round(r.SP_esp)}</td>
                 <td className={`rounded-r-md px-2 py-1.5 text-right font-semibold ${delta(d)}`}>{sg(Math.round(d), 0)}</td>

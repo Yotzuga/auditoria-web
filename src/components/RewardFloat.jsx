@@ -83,7 +83,7 @@ export default function RewardFloat({ cell, r, c, cx, top, bottom, boardW, zoneR
           <span className="text-[13px] font-semibold">¿Qué recompensa dio esta mina?</span>
         </div>
         <span className="font-num text-[11px] text-ink-2">
-          Fila {r + 1} · Col {c + 1} · marcada con ⇧X
+          F {r + 1} · C {c + 1} · marcada con ⇧X
         </span>
       </div>
       <div className="flex gap-[7px]">

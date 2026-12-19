@@ -175,7 +175,7 @@ export default function Inspector({ sel, cell, rewardStats, onSet, onErase, avis
             </div>
             <div className="flex flex-col gap-[3px]">
               <span className="text-base font-semibold">
-                Fila {sel.r + 1} · Columna {sel.c + 1}
+                F {sel.r + 1} · C {sel.c + 1}
               </span>
               <span className="text-xs text-ink-2">{state}</span>
             </div>

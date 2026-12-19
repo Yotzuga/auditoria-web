@@ -38,7 +38,7 @@ export function Chip({ tone = 'muted', icon: Icon, children, className = '' }) {
 }
 
 /** "Fila 6 · Col 8" */
-export const rcText = (f, c) => `Fila ${f} · Col ${c}`
+export const rcText = (f, c) => `F ${f} · C ${c}`
 
 /** Pastillas verdes «Fila 2 · Col 18» que llevan a la casilla. */
 export function SafeChips({ cells, onGo }) {

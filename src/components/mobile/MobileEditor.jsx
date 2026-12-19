@@ -101,7 +101,7 @@ export default function MobileEditor({ sel, cell, onSet, onErase, onUndo, canUnd
           </div>
           <div className="flex min-w-0 flex-col gap-[3px]">
             <span className="truncate text-[15px] font-semibold">
-              Fila {sel.r + 1} · Columna {sel.c + 1}
+              F {sel.r + 1} · C {sel.c + 1}
             </span>
             <div className="flex min-w-0 items-center gap-1.5 text-xs text-ink-2">
               <span className="min-w-0 truncate">{describe(cell)}</span>

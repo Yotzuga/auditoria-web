@@ -41,7 +41,7 @@ assert.deepEqual(reglas(mapa(['X q'], 1)), ['CERO-MINA@0,1'])
 // O-EN-COMPLETO: una posible mina (r) junto a un número que ya tiene todas sus minas
 assert.deepEqual(reglas(mapa(['x 1 r .', '. . . .', '. . . .'], 3)), ['O-EN-COMPLETO@0,2'])
 const oc = revisar(mapa(['x 1 r .', '. . . .', '. . . .'], 3)).issues[0]
-assert.match(oc.detail, /Fila 1 · Columna 2 marca 1/)
+assert.match(oc.detail, /F 1 · C 2 marca 1/)
 assert.equal(oc.fix, undefined)
 assert.deepEqual(reglas(mapa(['Xv 2 r .', 'Xg . . .', '. . . .'], 3)), ['O-EN-COMPLETO@0,2']) // minas reveladas con recompensa
 assert.deepEqual(reglas(mapa(['x 2 r .', '. . . .', '. . . .'], 3)), []) // pista incompleta: la r puede ser mina
@@ -54,7 +54,7 @@ assert.deepEqual(reglas(mapa(['0 r . .', '. . . .', '. . . .'], 3)), ['O-EN-CERO
 assert.deepEqual(reglas(mapa(['q r . .', '. . . .', '. . . .'], 3)), ['O-EN-CERO@0,1'])
 assert.deepEqual(reglas(mapa(['x 1 r 0', '. . . .', '. . . .'], 3)), ['O-EN-CERO@0,2'])
 assert.deepEqual(reglas(mapa(['0 . . r', '. . . .', '. . . .'], 3)), []) // lejos del cero
-assert.match(revisar(mapa(['0 r . .', '. . . .', '. . . .'], 3)).issues[0].detail, /Fila 1 · Columna 1 es un cero/)
+assert.match(revisar(mapa(['0 r . .', '. . . .', '. . . .'], 3)).issues[0].detail, /F 1 · C 1 es un cero/)
 // MINAS-FALTAN: aviso suave (no cuenta ni pinta la casilla). 'w' = relleno resuelto que no es pista ni mina
 const mf5 = revisar(mapa(['1 . w', 'w w w'], 3)) // el 1 solo tiene una casilla posible: es mina
 assert.deepEqual(mf5.issues.filter((i) => i.rule === 'MINAS-FALTAN').map((i) => `${i.rule}@${i.r},${i.c}`), ['MINAS-FALTAN@0,0'])
@@ -71,7 +71,7 @@ const hh = revisar(mapa(['w .', '0 0'], 1))
 assert.deepEqual(hh.issues.map((i) => `${i.rule}@${i.r},${i.c}`), ['HASH-UN-HUECO@0,0'])
 assert.equal(hh.issues[0].soft, true)
 assert.deepEqual(hh.issues[0].hueco, { r: 0, c: 1 })
-assert.match(hh.issues[0].detail, /Fila 1 · Columna 1 es "#".*Fila 1 · Columna 2/)
+assert.match(hh.issues[0].detail, /F 1 · C 1 es "#".*F 1 · C 2/)
 assert.equal(hh.count, 0) // no cuenta como inconsistencia
 assert.equal(hh.cells.size, 0) // ni pinta la casilla
 const hueco = (m) => todas(m).filter((x) => x.startsWith('HASH-UN-HUECO'))

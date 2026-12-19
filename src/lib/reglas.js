@@ -59,7 +59,7 @@ function sinMarcar(cls, cells, r, c, rows, cols) {
   return false
 }
 
-export const nombre = (r, c) => `Fila ${r + 1} · Columna ${c + 1}`
+export const nombre = (r, c) => `F ${r + 1} · C ${c + 1}`
 
 /** Revisa un mapa. → { issues, cells (Set "r,c"), count } */
 export function revisar(map) {

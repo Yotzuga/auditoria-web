@@ -166,7 +166,7 @@ export const spNum = (s) => {
 }
 
 /** "Filas 5–7 · Col 7–9" de una ventana de la API (1-index). */
-export const windowText = (w) => (w ? `Filas ${w.f0}–${w.f1} · Col ${w.c0}–${w.c1}` : '')
+export const windowText = (w) => (w ? `F ${w.f0}–${w.f1} · C ${w.c0}–${w.c1}` : '')
 
 /** Parser mínimo de CSV (comillas dobles, separador coma). Devuelve filas como objetos según la cabecera. */
 export function parseCsv(text) {

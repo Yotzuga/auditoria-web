@@ -104,12 +104,12 @@ export default function NewMapDialog({ defaults, currentName, onCreate, onClose 
           </div>
           <div className="flex items-end gap-2.5">
             <div className="flex flex-1 flex-col gap-1.5">
-              <span className="text-[11px] text-ink-3">Columnas</span>
-              <Stepper value={cols} min={MIN_SIDE} max={MAX_SIDE} onChange={(v) => resize(v, rows)} />
-            </div>
-            <div className="flex flex-1 flex-col gap-1.5">
               <span className="text-[11px] text-ink-3">Filas</span>
               <Stepper value={rows} min={MIN_SIDE} max={MAX_SIDE} onChange={(v) => resize(cols, v)} />
+            </div>
+            <div className="flex flex-1 flex-col gap-1.5">
+              <span className="text-[11px] text-ink-3">Columnas</span>
+              <Stepper value={cols} min={MIN_SIDE} max={MAX_SIDE} onChange={(v) => resize(v, rows)} />
             </div>
           </div>
         </div>

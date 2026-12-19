@@ -17,7 +17,7 @@ import Pago from './Pago'
 import Picos from './Picos'
 import { Spinner, StatusStrip } from './ui'
 
-const TABS = ['Revisar', 'Plan', 'Ranking', 'Picos', 'Resumen']
+const TABS = ['Revisar', 'Plan', 'Picos', 'Ranking', 'Resumen']
 const k = (r, c) => `${r},${c}`
 
 /**
@@ -336,7 +336,6 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
                 busy={m.busy.explora}
                 stale={m.exploraStale}
                 onCalc={doExplora}
-                picos={J.script?.picos}
                 focus={focus}
                 onFocus={(c) => {
                   setFocus({ r: c.fila - 1, c: c.col - 1 })

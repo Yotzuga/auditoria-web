@@ -362,7 +362,7 @@ export function useRegistro({ plan, retro, reg, setReg, saveShots, afterSave, bo
   reg.extra.forEach((x) => {
     const f = Number(x.fila)
     const c = Number(x.col)
-    if (!(f >= 1 && f <= board.rows && c >= 1 && c <= board.cols)) return problems.push(`Fila ${x.fila} · Col ${x.col} está fuera del tablero (${board.rows}×${board.cols}).`)
+    if (!(f >= 1 && f <= board.rows && c >= 1 && c <= board.cols)) return problems.push(`F ${x.fila} · C ${x.col} está fuera del tablero (${board.rows}×${board.cols}).`)
     add(`e${x.id}`, f, c, x.sp, 0, false)
   })
 
@@ -488,7 +488,7 @@ export function Manual({ reg, setReg, board }) {
     const fila = Number(f.fila)
     const col = Number(f.col)
     if (!f.fila || !f.col) return setErr('Añadir disparo: escribe la fila y la columna.')
-    if (!(fila >= 1 && fila <= board.rows && col >= 1 && col <= board.cols)) return setErr(`Fila ${f.fila} · Col ${f.col} está fuera del tablero (${board.rows}×${board.cols}).`)
+    if (!(fila >= 1 && fila <= board.rows && col >= 1 && col <= board.cols)) return setErr(`F ${f.fila} · C ${f.col} está fuera del tablero (${board.rows}×${board.cols}).`)
     if (hayTexto(f.sp) && spNum(f.sp) == null) return setErr(RANGO)
     setReg((r) => ({ ...r, extra: [...r.extra, { id: r.nextId, fila: String(fila), col: String(col), sp: f.sp }], nextId: r.nextId + 1 }))
     setF({ fila: '', col: '', sp: '' })
