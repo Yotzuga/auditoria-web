@@ -55,7 +55,7 @@ que se pulsa (ver la tabla de Notación).
 | `r` | Posible mina | `○` | `O` o `R` |
 | `w` | Nº seguro | `#` | `Q` |
 | `e` | Sin certeza | `–` rojo | `W` |
-| `q` | Posible nº | `–` blanco | `E` |
+| `q` | Cero seguro (sin picar) | `–` blanco | `E` |
 
 Marcadas, reveladas, total, recompensas y estado del mapa **no se guardan**: se calculan al abrir.
 `npm test` comprueba que codificar y decodificar no pierde nada.
@@ -72,8 +72,8 @@ Fuente: `src/App.jsx` (teclas) y `src/components/Inspector.jsx` (botones).
 | `O` o `R` | Posible mina | `r` |
 | `Q` | Nº seguro | `w` (`#`, número de valor desconocido) |
 | `W` | Sin certeza | `e` (`–` rojo, seguro pero sin saber si es número) |
-| `E` | Posible nº | `q` (`–` blanco, posible número / cero deducido) |
-| `0` | Cero | `0` (`–` gris) |
+| `E` | Cero seguro | `q` (`–` blanco, 100 % cero pero sin picar) |
+| `0` | Cero | `0` (`–` gris, cero ya picado) |
 | `1`–`8` (fila superior) | — | número revelado |
 | `Num 1`–`Num 8` (teclado numérico) | — | `k1`–`k8` número conocido, aún sin revelar |
 | `⇧1`–`⇧8` | — | número conocido, alternativa si no tienes teclado numérico |
@@ -99,14 +99,15 @@ Equivalencias: `$text-primary → ink`, `$text-secondary → ink-2`, `$text-mute
 - `src/components/CellGlyph.jsx` – símbolo y color de cada casilla (colores en `src/index.css`)
 - `src/components/Inspector.jsx` – panel de casilla (botones Identificada, Revelada, Posible mina…)
 - `src/components/mobile/` – versión para teléfono
-- `src/components/modelo/` – panel Modelo (motor local) y Modo script
+- `src/components/modelo/` – panel Modelo (motor local) y escucha del juego
 - `src/App.jsx` – selección, atajos de teclado y diálogos
 
 `npm test` corre `scripts/*.test.mjs`: codec, reglas, completar, modelo y juego.
 
-## Panel Modelo y Modo script
-El panel **Modelo** habla con el motor local (`python bm2.py servir`, `127.0.0.1:8787`).
-Con **Modo script** encendido, las dinamitas que manda el script de Tampermonkey se dibujan en **morado** en el
+## Panel Modelo y escucha del juego
+El panel **Modelo** habla con el motor local (`python bm2.py servir`, `127.0.0.1:8787`). El pago se calcula con la
+fórmula real del juego: SP = 4·(S + seguras) + lo que pagan las minas SP. El plan toma las ventanas con SP esperado ≥ 75.
+La escucha del juego está siempre activa: las dinamitas que manda el script de Tampermonkey se dibujan en **morado** en el
 mapa vinculado; se guardan con **Aprobar jugada** o se deshacen con **Rechazar**.
 Cada mapa se vincula una vez con el botón **Vincular con «nombre»**. El nombre lo pones tú al crear el mapa
 (la app propone `Mapa N`).

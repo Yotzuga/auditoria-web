@@ -59,7 +59,7 @@ function Found({ c }) {
           <Mini cell={{ t: 'O' }} n={c.posible_mina} label="Posible mina" />
           <Mini cell={{ t: 'hash' }} n={c.numero_seguro} label="Nº seguro" />
           <Mini cell={{ t: 'red' }} n={c.sin_certeza} label="Sin certeza" />
-          <Mini cell={{ t: 'dash' }} n={c.posible_numero} label="Posible nº" />
+          <Mini cell={{ t: 'dash' }} n={c.posible_numero} label="Cero seguro" />
         </div>
       </div>
     </div>

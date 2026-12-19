@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { Maximize, Minus, Plus, Redo2, Undo2 } from 'lucide-react'
 import CellGlyph, { cellBg, cellLine } from './CellGlyph'
 import RewardFloat from './RewardFloat'
-import { stats } from '../lib/cells'
+import { densidad, stats } from '../lib/cells'
 
 const BASE = 30
 const GAP = 3
@@ -197,6 +197,7 @@ export default function BoardPanel({ map, sel, onSelect, bad, overlay, fitKey, h
               value={X}
             />
             <Stat label="Total" value={total} suffix={`/${map.mines}`} />
+            {densidad(map) && <Stat label="Densidad" value={densidad(map)} />}
           </div>
           <div className="flex items-center gap-2">
           {history && (

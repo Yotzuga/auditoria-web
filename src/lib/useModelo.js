@@ -146,9 +146,9 @@ export function useModelo(map, active) {
 
   /** Calcula el plan. Guarda la foto base y el plan del mapa (así los disparos se comparan contra ellos). */
   const calcPlan = useCallback(
-    async (umbral = 76, orden = 'sp', pago = 'lineal') => {
+    async (umbral = 75, orden = 'sp') => {
       const k = keyRef.current
-      const d = await req('rank', '/rankea', { ...boardBody(mapRef.current), precision: 'normal', umbral, orden, modelo_pago: pago, comparar: true, guardar: true })
+      const d = await req('rank', '/rankea', { ...boardBody(mapRef.current), precision: 'normal', umbral, orden, guardar: true })
       if (d && keyRef.current === k) {
         setRank({ d, key: k })
         savePlan(mapId, d, k, planFirma(mapRef.current))

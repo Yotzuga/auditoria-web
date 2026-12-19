@@ -158,7 +158,7 @@ export default function MobileEditor({ sel, cell, onSet, onErase, onUndo, canUnd
       <div className="flex gap-1.5">
         <Opt sample={{ t: 'hash' }} label="Nº seguro" active={t === 'hash'} onClick={() => onSet({ t: 'hash' })} />
         <Opt sample={{ t: 'red' }} label="Sin certeza" active={t === 'red'} onClick={() => onSet({ t: 'red' })} />
-        <Opt sample={{ t: 'dash' }} label="Posible nº" active={t === 'dash'} onClick={() => onSet({ t: 'dash' })} />
+        <Opt sample={{ t: 'dash' }} label="Cero seguro" active={t === 'dash'} onClick={() => onSet({ t: 'dash' })} />
         <Opt sample={{ t: 'zero' }} label="Cero" bg="bg-cell-open" active={t === 'zero'} onClick={() => onSet({ t: 'zero' })} />
       </div>
 

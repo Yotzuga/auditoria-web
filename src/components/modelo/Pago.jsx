@@ -4,10 +4,10 @@ import { parseCsv } from '../../lib/modelo'
 import { Chip, Spinner, card } from './ui'
 
 const f1 = (v) => (v == null ? '—' : Number(v).toLocaleString('es', { maximumFractionDigits: 1 }))
-const f2 = (v) => (v == null ? '—' : Number(v).toFixed(2))
 const sg = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`)
 
-export const formula = (m) => (m ? `SP = ${f2(m.a)} ${m.b < 0 ? '−' : '+'} ${f2(Math.abs(m.b))}·S` : '')
+// Modelo estructural (fórmula real del juego): SP = 4·(S + seguras) + lo que pagan las minas SP
+export const formula = (m) => (m ? `SP = 4·(S + seguras)${m.mu_por_mina_sp != null ? ` + ${f1(m.mu_por_mina_sp)} por mina SP` : ''}` : '')
 
 function Stat({ v, label, tone }) {
   return (
@@ -20,10 +20,14 @@ function Stat({ v, label, tone }) {
 
 const delta = (v) => (v == null ? 'text-ink-3' : v > 0 ? 'text-success' : v < 0 ? 'text-danger' : 'text-ink-2')
 
-function PlanVsReal({ cal, ruido = 6 }) {
+function PlanVsReal({ cal }) {
   if (!cal?.filas?.length) return null
   const last = cal.filas.slice(-6)
   const n = cal.n
+  // el ruido de «plan vs real» es grande (no se sabe qué números hay debajo): se mide con las propias filas
+  const ds = cal.filas.map((r) => r.SP - r.SP_esp)
+  const m = ds.reduce((s, d) => s + d, 0) / ds.length
+  const ruido = ds.length > 1 ? Math.sqrt(ds.reduce((s, d) => s + (d - m) ** 2, 0) / (ds.length - 1)) : 15
   const sesgo = Math.abs(cal.dSP) > (2 * ruido) / Math.sqrt(n)
   return (
     <div className="flex flex-col gap-2.5">
@@ -145,7 +149,7 @@ function Importar({ total, onImport }) {
 }
 
 /**
- * Tarjeta «Modelo de pago». `modelo` = objeto del motor (a, b, ruido, error_loo, s_min, s_max, disparos_usados, disparos…).
+ * Tarjeta «Modelo de pago». `modelo` = objeto del motor (mu_por_mina_sp, variacion, q_global, ruido, disparos_usados, disparos…).
  * `scope`: «general» = la fila de totales (registrados, promedio, neto…) cuenta los disparos de todos los mapas;
  * «mapa» = solo los de este mapa (`disparos`). Todo lo demás es igual en ambas.
  */
@@ -155,7 +159,6 @@ export default function Pago({ modelo, calibracion, motor, actualizado, onImport
   if (!modelo) return null
   const esMapa = scope === 'mapa'
   const dis = (esMapa ? disparos : modelo.disparos) || {}
-  const err = modelo.error_loo ?? modelo.ruido
   return (
     <div className={`${card} overflow-hidden`}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 p-4 text-left">
@@ -163,7 +166,7 @@ export default function Pago({ modelo, calibracion, motor, actualizado, onImport
           <span className="text-[11px] text-ink-3">Modelo de pago</span>
           {!open && (
             <span className="font-num text-[13px] font-semibold">
-              {formula(modelo)} <span className="pl-2.5 font-medium text-ink-2">±{f1(modelo.ruido)}</span>
+              {formula(modelo)} {modelo.ruido != null && <span className="pl-2.5 font-medium text-ink-2">±{f1(modelo.ruido)}</span>}
             </span>
           )}
         </div>
@@ -172,7 +175,7 @@ export default function Pago({ modelo, calibracion, motor, actualizado, onImport
             <Chip tone="ok">Actualizado {actualizado}</Chip>
           ) : (
             <span className="text-xs text-ink-3">
-              {modelo.disparos_usados} disparos · {modelo.error_loo != null ? `error al predecir ±${f1(modelo.error_loo)}` : `ruido ±${f1(modelo.ruido)}`}
+              {modelo.disparos_usados} disparos{modelo.ruido != null ? ` · error ±${f1(modelo.ruido)}` : ''}
             </span>
           )}
           {open ? <ChevronUp size={16} className="text-ink-2" /> : <ChevronDown size={16} className="text-ink-2" />}
@@ -181,11 +184,11 @@ export default function Pago({ modelo, calibracion, motor, actualizado, onImport
 
       {open && (
         <div className="flex flex-col gap-5 px-4 pb-4">
-          <span className="font-num text-[26px] font-semibold tracking-tight">{formula(modelo)}</span>
+          <span className="font-num text-[22px] font-semibold tracking-tight">{formula(modelo)}</span>
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
             <div className="flex flex-col gap-1">
-              <span className="font-num text-[15px] font-semibold">±{f1(modelo.ruido)} SP</span>
-              <span className="text-xs text-ink-3">Error típico</span>
+              <span className="font-num text-[15px] font-semibold">{modelo.ruido != null ? `±${f1(modelo.ruido)} SP` : '—'}</span>
+              <span className="text-xs text-ink-3">Error típico (sabiendo S y las casillas)</span>
             </div>
             <div className="flex flex-col gap-1">
               <span className="font-num text-[15px] font-semibold">{modelo.disparos_usados} disparos</span>
@@ -193,13 +196,13 @@ export default function Pago({ modelo, calibracion, motor, actualizado, onImport
             </div>
             <div className="flex flex-col gap-1">
               <span className="font-num text-[15px] font-semibold">
-                {modelo.s_min != null ? `S entre ${f1(modelo.s_min)} y ${f1(modelo.s_max)}` : 'Sin rango'}
+                {modelo.mu_por_mina_sp != null ? `${f1(modelo.mu_por_mina_sp)} SP${modelo.variacion != null ? ` ±${f1(modelo.variacion)}` : ''}` : '—'}
               </span>
-              <span className="text-xs text-ink-3">Fiable en este rango</span>
+              <span className="text-xs text-ink-3">Por mina SP ({modelo.minas_sp_vistas ?? 0} vistas)</span>
             </div>
             <div className="flex flex-col gap-1">
-              <span className="font-num text-[15px] font-semibold">{err != null ? `±${f1(err)} SP` : '—'}</span>
-              <span className="text-xs text-ink-3">Error al predecir uno nuevo</span>
+              <span className="font-num text-[15px] font-semibold">{modelo.q_global != null ? `${f1(modelo.q_global * 100)}%` : '—'}</span>
+              <span className="text-xs text-ink-3">Minas que son SP (estimación)</span>
             </div>
           </div>
 
@@ -214,7 +217,7 @@ export default function Pago({ modelo, calibracion, motor, actualizado, onImport
           </div>
           </div>
 
-          <PlanVsReal cal={calibracion} ruido={modelo.ruido} />
+          <PlanVsReal cal={calibracion} />
 
           <div className="flex flex-col gap-2 border-t border-line pt-3">
             <button type="button" onClick={() => setTec((t) => !t)} aria-expanded={tec} className="flex w-fit items-center gap-1.5 text-xs text-ink-2 hover:text-ink">
@@ -234,7 +237,7 @@ export default function Pago({ modelo, calibracion, motor, actualizado, onImport
                   </>
                 )}
                 <span>
-                  a ±{f1(modelo.error_a)} · b ±{f2(modelo.error_b)} · piso {f1(modelo.piso)} SP · {modelo.descartados ?? 0} descartados (S = 0)
+                  {modelo.descartados ?? 0} descartados · {modelo.incoherentes ?? 0} incoherentes · {modelo.sin_marcar ?? 0} con estrellas sin mina SP marcada
                 </span>
                 {modelo.texto?.slice(1).map((l, i) => (
                   <span key={i} className="whitespace-pre-wrap">{l}</span>

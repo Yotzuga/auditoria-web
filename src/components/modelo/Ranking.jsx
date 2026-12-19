@@ -1,9 +1,9 @@
-import { Crosshair, Info, Target } from 'lucide-react'
-import { Cta, Empty, card, rcText } from './ui'
+import { Crosshair, Target } from 'lucide-react'
+import { Cta, Empty, rcText } from './ui'
 
 const pct = (p) => (p == null ? '—' : `${Math.round(p * 100)}%`)
 
-/** Pestaña «Ranking»: las mejores ventanas con su SP esperado (≈ = extrapolado fuera del rango de tus datos). */
+/** Pestaña «Ranking»: las mejores ventanas con su SP esperado (modelo estructural). */
 function Orden({ value, onChange, busy }) {
   const opts = [['sp', 'SP esperado'], ['p100', 'P≥100']]
   return (
@@ -24,27 +24,7 @@ function Orden({ value, onChange, busy }) {
   )
 }
 
-function PagoModelo({ value, onChange, busy }) {
-  const opts = [['lineal', 'Lineal'], ['estructural', 'Estructural']]
-  return (
-    <div role="group" aria-label="Modelo de pago" className="flex items-center gap-1 rounded-[10px] border border-line bg-bg p-1">
-      {opts.map(([v, l]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          disabled={busy}
-          onClick={() => value !== v && onChange(v)}
-          className={`h-7 rounded-md px-2.5 text-xs ${value === v ? 'bg-surface-2 font-semibold text-ink' : 'font-medium text-ink-2 hover:text-ink'} disabled:opacity-60`}
-        >
-          {l}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo, onOrden, onPago, calc }) {
+export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, onOrden, calc }) {
   if (!rank) {
     return (
       <>
@@ -58,7 +38,7 @@ export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo,
     )
   }
   const top = rank.top || []
-  const out = top.some((w) => w.fuera_de_rango)
+  const mod = rank.modelo
   return (
     <>
       <div className="flex items-baseline justify-between gap-3 px-0.5">
@@ -68,16 +48,13 @@ export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo,
         </div>
         <Orden value={rank.orden || 'sp'} onChange={onOrden} busy={calc} />
       </div>
-      <div className="flex items-center justify-between gap-3 px-0.5">
-        <span className="text-xs text-ink-3">Modelo de pago</span>
-        <PagoModelo value={rank.modelo_pago || 'lineal'} onChange={onPago} busy={calc} />
-      </div>
-      {rank.estructural && (
+      {mod && (
         <span className="px-0.5 text-[11px] leading-relaxed text-ink-3">
-          {rank.estructural.mu_por_mina_sp == null
-            ? 'Estructural: aún no hay disparos con minas SP marcadas, así que las minas suman 0 SP. Aprueba disparos con la recompensa SP puesta y se estima solo.'
-            : `Estructural: 4·(S + seguras) + ${rank.estructural.mu_por_mina_sp} SP por mina SP (estimación con ${rank.estructural.minas_sp_vistas} minas SP). Chance de que una mina sea SP: ${Math.round(rank.estructural.q_sp * 100)}% (estimación).`}
-          {rank.estructural.sin_marcar > 0 && ` ⚠ ${rank.estructural.sin_marcar} disparos pagaron estrellas sin mina SP marcada.`}
+          {mod.mu_por_mina_sp == null
+            ? 'SP = 4·(S + seguras). Aún no hay disparos con minas SP marcadas, así que las minas suman 0 SP.'
+            : `SP = 4·(S + seguras) + ${mod.mu_por_mina_sp} SP por mina SP (estimación con ${mod.minas_sp_vistas} minas SP).`}
+          {rank.q_sp != null && ` Chance de que una mina sea SP en este mapa: ${Math.round(rank.q_sp * 100)}% (estimación).`}
+          {mod.sin_marcar > 0 && ` ⚠ ${mod.sin_marcar} disparos pagaron estrellas sin mina SP marcada.`}
         </span>
       )}
       <span className="px-0.5 text-[11px] text-ink-3">
@@ -106,11 +83,8 @@ export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo,
               <span className={`flex size-[18px] items-center justify-center rounded-full font-num text-[10px] ${on ? 'bg-model text-model-ink' : 'text-ink-3'}`}>{i + 1}</span>
               <span className="truncate text-[13px]">{rcText(w.fila, w.col)}</span>
               <span className="text-right font-num text-[13px] font-semibold">
-                {w.fuera_de_rango ? '≈' : ''}{Number(w.sp_esperado).toFixed(1)}
+                {Number(w.sp_esperado).toFixed(1)}
                 <span className="pl-0.5 text-[9px] font-normal text-ink-3">±{Number(w.margen95).toFixed(1)}</span>
-                {w.sp_esperado_estructural != null && (
-                  <span className="block text-[9px] font-normal text-ink-3">L {Number(w.sp_esperado_lineal).toFixed(0)} · E {Number(w.sp_esperado_estructural).toFixed(0)}</span>
-                )}
               </span>
               <span className="text-right font-num text-xs text-ink-2">{pct(w.p70)}</span>
               <span className={`text-right font-num text-xs ${rank.orden === 'p100' ? 'font-semibold text-ink' : 'text-ink-2'}`}>{pct(w.p100)}</span>
@@ -120,14 +94,6 @@ export default function Ranking({ rank, focus, onFocus, onTab, pagoSlot, modelo,
           )
         })}
       </div>
-      {out && modelo?.s_min != null && (
-        <div className={`${card} flex items-start gap-2 px-3.5 py-3 text-xs leading-relaxed text-ink-3`}>
-          <Info size={13} className="mt-[2px] shrink-0" />
-          <span>
-            S esperado fuera del rango de tus datos ({modelo.s_min}–{modelo.s_max}): SP extrapolado en las filas marcadas con ≈.
-          </span>
-        </div>
-      )}
       {pagoSlot}
       <div className="pointer-events-none sticky -bottom-5 -mx-1 mt-auto bg-gradient-to-t from-surface from-70% to-transparent px-1 pb-5 pt-4 [&>*]:pointer-events-auto">
         <Cta icon={Target} onClick={() => onTab('Plan')}>Ir al Plan · escribir el SP</Cta>

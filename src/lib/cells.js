@@ -2,7 +2,7 @@
 //  x     mina identificada, sin revelar
 //  X     mina revelada (lleva recompensa)
 //  O     posible mina
-//  dash  "–" blanco  → posible nº / cero deducido
+//  dash  "–" blanco  → cero seguro (100 % cero, sin picar)
 //  hash  "#"         → nº seguro (valor desconocido)
 //  red   "–" rojo    → seguro, sin certeza de si es número
 //  zero  "–" negro   → cero revelado
@@ -23,6 +23,12 @@ export const OPEN_KINDS = new Set(['zero', 'num'])
 
 export const isMine = (c) => c && (c.t === 'x' || c.t === 'X')
 
+/** Densidad de minas del mapa como texto: «19.0%» (minas ÷ casillas). Vacío si faltan datos. */
+export function densidad(map) {
+  const n = (map?.rows || 0) * (map?.cols || 0)
+  return n > 0 && map.mines > 0 ? `${((100 * map.mines) / n).toFixed(1)}%` : ''
+}
+
 export const key = (r, c) => `${r},${c}`
 
 export function describe(cell) {
@@ -35,7 +41,7 @@ export function describe(cell) {
     case 'O':
       return 'Posible mina'
     case 'dash':
-      return 'Posible nº'
+      return 'Cero seguro'
     case 'hash':
       return 'Nº seguro'
     case 'red':

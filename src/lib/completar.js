@@ -9,7 +9,7 @@ const SIN_REVELAR = new Set(['hash', 'dash', 'red'])
 export const minasCompletas = (map) => stats(map).total === map.mines
 
 /**
- * Cambios que dejan cada "#" / "–" con su número: 1–8 → «número conocido» (sigue sin revelar), 0 → «–» blanco (cero deducido).
+ * Cambios que dejan cada "#" / "–" con su número: 1–8 → «número conocido» (sigue sin revelar), 0 → «–» blanco (cero seguro).
  * Devuelve [] si todavía faltan (o sobran) minas por marcar. Cada cambio: { r, c, cell }.
  */
 export function completarNumeros(map) {

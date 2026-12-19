@@ -208,7 +208,7 @@ export default function Inspector({ sel, cell, rewardStats, onSet, onErase, avis
         <div className="flex gap-2">
           <Opt sample={{ t: 'hash' }} label="Nº seguro" hotkey="Q" active={t === 'hash'} onClick={() => onSet({ t: 'hash' })} title="Seguro, número de valor desconocido" />
           <Opt sample={{ t: 'red' }} label="Sin certeza" hotkey="W" active={t === 'red'} onClick={() => onSet({ t: 'red' })} title="Seguro, sin certeza de si es número" />
-          <Opt sample={{ t: 'dash' }} label="Posible nº" hotkey="E" active={t === 'dash'} onClick={() => onSet({ t: 'dash' })} title="Seguro; posible número / cero deducido" />
+          <Opt sample={{ t: 'dash' }} label="Cero seguro" hotkey="E" active={t === 'dash'} onClick={() => onSet({ t: 'dash' })} title="Cero seguro al 100 %, sin picar" />
           <Opt sample={{ t: 'zero' }} label="Cero" hotkey="0" bg="bg-cell-open" active={t === 'zero'} onClick={() => onSet({ t: 'zero' })} title="Cero revelado" />
         </div>
 

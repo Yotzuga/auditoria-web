@@ -39,17 +39,20 @@ const sg = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : '0')
 const tono = (v) => (v >= 0 ? 'text-success' : 'text-danger')
 
 /**
- * Neto del plan (SP esperado − 100 por disparo). «Planeado» se recalcula al marcar filas como «No disparé»; tras guardar aparece
- * «Real» (lo que de verdad dejaron los disparos guardados). Debajo, lo acumulado en todo este mapa (viene del motor y se refresca al guardar).
+ * Neto del plan (SP esperado − 100 por disparo). «Planeado» se recalcula al marcar filas como «No disparé». «Real» sale apenas
+ * llega el primer disparo del juego (pendientes de aprobar + guardados). Debajo, lo acumulado en todo este mapa (viene del motor y se refresca al guardar).
  */
-function NetoPlan({ plan, reg, neto, mapa, mapaNombre }) {
+function NetoPlan({ plan, reg, neto, mapa, mapaNombre, shots = [] }) {
   const activos = plan.filter((w) => !reg.skip[keyP(w)])
   const sin = plan.length - activos.length
   // sin filas descartadas se usa el neto del motor tal cual; con descartadas se recalcula con lo que queda
   const planeado = sin === 0 ? neto : Math.round(activos.reduce((s, w) => s + (w.sp_esperado - 100), 0))
   // real: lo guardado en esta hoja (plan, detectados y manuales); no cuentan los duplicados ni los que quedaron con aviso
   const guardados = Object.values(reg.results).filter((x) => x?.guardado && !x.duplicado && !x.sin_actualizar?.length && Number.isFinite(x.sp))
-  const real = guardados.length ? guardados.reduce((s, x) => s + (x.sp - 100), 0) : null
+  // + los disparos del juego que aún esperan «Aprobar jugada» (su SP ya lo dio el juego)
+  const pend = shots.filter((s) => Number.isFinite(s.SP))
+  const nReal = guardados.length + pend.length
+  const real = nReal ? guardados.reduce((s, x) => s + (x.sp - 100), 0) + pend.reduce((s, x) => s + (x.SP - 100), 0) : null
   const verPlan = plan.length > 0
   const verMapa = mapa?.total > 0
   if (!verPlan && !verMapa) return null
@@ -75,7 +78,9 @@ function NetoPlan({ plan, reg, neto, mapa, mapaNombre }) {
               <>
                 <span className="w-px self-stretch bg-line" />
                 <div className="flex flex-col items-end gap-0.5">
-                  <span className="text-[10px] text-ink-3">Real ({guardados.length} {guardados.length === 1 ? 'guardado' : 'guardados'})</span>
+                  <span className="text-[10px] text-ink-3">
+                    Real ({nReal} {nReal === 1 ? 'disparo' : 'disparos'}{pend.length ? ` · ${pend.length} sin aprobar` : ''})
+                  </span>
                   <span className={`font-num text-[17px] font-semibold ${tono(real)}`}>{sg(real)} SP</span>
                 </div>
               </>
@@ -211,7 +216,7 @@ export default function Plan({ rank, stale, umbral, onUmbral, onCalc, calc, canC
         <>
           {stale && <Stale onRecalc={onCalc} busy={calc} />}
           <Parar p={rank.parar} />
-          <NetoPlan plan={plan} reg={reg} neto={neto} mapa={mapa} mapaNombre={mapaNombre} />
+          <NetoPlan plan={plan} reg={reg} neto={neto} mapa={mapa} mapaNombre={mapaNombre} shots={shots} />
           {soloClics ? (
             <Empty icon={MousePointerClick} title="No quedan minas por ubicar: solo clics gratis" text="Todas las minas del mapa ya están identificadas. Abre las casillas seguras sin gastar dinamita.">
               <button type="button" onClick={() => onTab('Revisar')} className="mt-1 flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface-2 px-4 text-[13px] font-medium hover:brightness-125">

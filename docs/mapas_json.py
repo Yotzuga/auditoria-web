@@ -2,7 +2,7 @@
 
 Devuelve el tablero en el MISMO formato que grid.py: g[(fila, col)] = (tipo, valor), con
 fila y columna desde 1. Tipos de grid.py: E vacío, N número, M mina ('x' o 'X'), H '#',
-O posible mina, R '-' rojo, K '-' negro (cero revelado), W '-' blanco (cero deducido).
+O posible mina, R '-' rojo, K '-' negro (cero revelado), W '-' blanco (cero seguro, sin picar).
 
 Lo que grid.py no tiene (y mapas.json sí) se devuelve aparte:
   known[(f, c)]   = n   número ya deducido en una casilla sin revelar (código k1-k8)
@@ -41,7 +41,7 @@ def decode(tok):
     if tok == 'r':
         return ('O', None), None, None
     if tok == 'q':
-        return ('W', None), None, None            # posible nº / cero deducido ('-' blanco)
+        return ('W', None), None, None            # cero seguro, sin picar ('-' blanco)
     if tok == 'w':
         return ('H', None), None, None            # '#': seguro, valor desconocido
     if tok == 'e':

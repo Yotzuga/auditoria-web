@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Crosshair, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useModelo } from '../../lib/useModelo'
 import { useJuego } from '../../lib/useJuego'
-import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, guardarAntes, estadoMapa, leerAntes, loadPago, loadScriptFlag, mismoMapa, savePago, saveScriptFlag } from '../../lib/juego'
+import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, guardarAntes, estadoMapa, leerAntes, mismoMapa } from '../../lib/juego'
 import { hhmm } from '../../lib/modelo'
 import { revisar } from '../../lib/reglas'
 import { MotorApagado, PideToken } from './Estado'
@@ -12,7 +12,7 @@ import Ranking from './Ranking'
 import { emptyReg } from './Registrar'
 import Resumen from './Resumen'
 import Completar from './Completar'
-import { EstadoScript, MapaDistinto, ModoScriptToggle, VincularMapa } from './ModoScript'
+import { EstadoScript, MapaDistinto, VincularMapa } from './ModoScript'
 import Pago from './Pago'
 import { Spinner, StatusStrip } from './ui'
 
@@ -27,24 +27,18 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
   // Se queda montado (oculto) al volver a Auditoría: así no se pierde el plan, ni el SP que ya escribiste en Plan.
   const m = useModelo(map, active)
   const [tab, setTab] = useState('Revisar')
-  const [umbral, setUmbral] = useState(76)
+  const [umbral, setUmbral] = useState(75)
   const [orden, setOrden] = useState('sp') // cómo se ordena el ranking: 'sp' (SP esperado) | 'p100' (prob. de llegar a 100)
-  const [modeloPago, setModeloPago] = useState(loadPago) // modelo de pago: 'lineal' | 'estructural'
   const [focus, setFocus] = useState(null) // { r, c, w: ventana de la API, n }
   const [reg, setReg] = useState(emptyReg)
 
-  // ---- Modo script: las dinamitas que disparas en el juego llegan por el motor (buzón) y se dibujan en el tablero ----
-  const [scriptOn, setScriptOn] = useState(loadScriptFlag)
-  const cambiaScript = (v) => {
-    saveScriptFlag(v)
-    setScriptOn(v)
-  }
+  // ---- Escucha del juego (siempre activa): las dinamitas que disparas llegan por el motor (buzón) y se dibujan en el tablero ----
 
   const { status, revisa, rank, lastRank, lastRetro, rankStale } = m
   const rev = revisa // fresco (mismo tablero)
   const planKey = lastRank?.analizado
 
-  const J = useJuego({ enabled: scriptOn && status === 'ok', server: m.server, token: m.token })
+  const J = useJuego({ enabled: status === 'ok', server: m.server, token: m.token })
   const mapRef = useRef(map)
   mapRef.current = map
   const aplicados = useRef(new Set(Object.keys(leerAntes()))) // disparos ya dibujados (se recuerdan al recargar la página)
@@ -62,7 +56,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
 
   // llega un disparo de este mapa: se dibuja (solo lo disparado, sin correcciones) y se pasa a Plan para aprobarlo
   useEffect(() => {
-    if (!scriptOn || status !== 'ok') return
+    if (status !== 'ok') return
     const nuevos = J.pendientes.filter((p) => !aplicados.current.has(p.id) && mismoMapa(p.mapa, { rows: mr, cols: mc, mines: mm, name: mn }))
     if (!nuevos.length) return
     const cells = mapRef.current.cells
@@ -76,7 +70,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     setCells(cambios)
     setVerAplic((v) => v + 1)
     setTab('Plan')
-  }, [J.pendientes, scriptOn, status, mr, mc, mm, mn, setCells])
+  }, [J.pendientes, status, mr, mc, mm, mn, setCells])
 
   // sacar del buzón (y olvidar) los disparos que se aprueban o se rechazan
   const olvidar = useCallback((ids) => {
@@ -103,7 +97,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     return true
   }, [propios, J, olvidar, setCells, m])
   const juego = useMemo(() => ({ shots: propios, aprobado, rechazar }), [propios, aprobado, rechazar])
-  const estadoJuego = scriptOn && status === 'ok' && J.script?.conectado ? estadoMapa(J.script.mapa, map) : 'ninguno'
+  const estadoJuego = status === 'ok' && J.script?.conectado ? estadoMapa(J.script.mapa, map) : 'ninguno'
   const mapaDistinto = estadoJuego === 'distinto'
   const sinVincular = estadoJuego === 'sin-vincular'
   const [vinculando, setVinculando] = useState(false)
@@ -153,20 +147,15 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     onGo({ r: w.fila - 1, c: w.col - 1 })
   }
 
-  const calc = async (o = orden, ir = true, p = modeloPago) => {
+  const calc = async (o = orden, ir = true) => {
     // recalcular reemplaza la foto base del tablero: con disparos del juego sin aprobar, su S se perdería
     if (propios.length) return m.setError({ text: 'Aprueba o rechaza los disparos del juego antes de recalcular el plan.' })
-    const d = await m.calcPlan(umbral, o, p)
+    const d = await m.calcPlan(umbral, o)
     if (d && ir) setTab('Plan')
   }
   const cambiaOrden = (o) => {
     setOrden(o)
     calc(o, false)
-  }
-  const cambiaPago = (p) => {
-    savePago(p)
-    setModeloPago(p)
-    calc(orden, false, p)
   }
   // la pestaña Resumen lee todos los disparos: se pide al abrirla
   const { doResumen } = m
@@ -216,7 +205,6 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
             <span className="truncate font-num text-[11px] text-ink-3">{sub}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-          <ModoScriptToggle on={scriptOn} onChange={cambiaScript} />
           <button
             type="button"
             onClick={() => (off || auth ? m.connect() : (m.doRevisa(), m.doRetro()))}
@@ -228,7 +216,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
           </button>
           </div>
         </div>
-        {status === 'ok' && <EstadoScript on={scriptOn} script={J.script} estado={estadoJuego} nombre={map.name} recibidos={propios.length} ultima={propios.at(-1)?.recibido} />}
+        {status === 'ok' && <EstadoScript script={J.script} estado={estadoJuego} nombre={map.name} recibidos={propios.length} ultima={propios.at(-1)?.recibido} />}
         <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-bg p-1">
           {TABS.map((t) => (
             <button
@@ -312,7 +300,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
                 }}
               />
             )}
-            {tab === 'Ranking' && <Ranking rank={lastRank} focus={focus} onFocus={onFocus} onTab={setTab} pagoSlot={pago} modelo={modeloObj} onOrden={cambiaOrden} onPago={cambiaPago} calc={m.busy.rank} />}
+            {tab === 'Ranking' && <Ranking rank={lastRank} focus={focus} onFocus={onFocus} onTab={setTab} pagoSlot={pago} onOrden={cambiaOrden} calc={m.busy.rank} />}
             {tab === 'Resumen' && <Resumen d={m.resumen} busy={m.busy.resumen} onReload={doResumen} mapaNombre={map.name} />}
           </>
         )}

@@ -15,7 +15,7 @@
 // Códigos de casilla (separados por espacio dentro de cada fila):
 //   .  sin definir      0  cero revelado     1-8  número revelado    k1-k8  número conocido
 //   x  mina identificada   X  mina revelada (+ p/m/g/c/v = recompensa)   r  posible mina
-//   q  posible nº (-)   w  nº seguro (#)     e  sin certeza (- rojo)
+//   q  cero seguro (-)  w  nº seguro (#)     e  sin certeza (- rojo)
 //
 // Las estadísticas (marcadas, reveladas, total, recompensas, estado) NO se guardan: se calculan.
 

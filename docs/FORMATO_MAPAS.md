@@ -59,7 +59,7 @@ Fuente: `src/lib/codec.js` (letras), `src/components/CellGlyph.jsx` (dibujo) y `
 | `r` | Posible mina | `○` | `O` o `R` | `O` | `O` |
 | `w` | Nº seguro (valor desconocido) | `#` | `Q` | `#` | `H` |
 | `e` | Sin certeza (seguro, sin saber si es número) | `–` rojo | `W` | `-` rojo | `R` |
-| `q` | Posible nº / cero deducido | `–` blanco | `E` | `-` blanco | `W` |
+| `q` | Cero seguro (100 % cero, sin picar) | `–` blanco | `E` | `-` blanco | `W` |
 
 Notas:
 - La recompensa es solo el conteo por sufijo: la posición no importa, pero vive en la misma casilla que su `X`, así nunca se desincroniza de las minas.

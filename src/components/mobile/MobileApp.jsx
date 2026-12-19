@@ -3,6 +3,7 @@ import { AlertTriangle, FolderOpen, Plus, Save } from 'lucide-react'
 import MobileBoard from './MobileBoard'
 import MobileEditor from './MobileEditor'
 import { RewardsSheet, RewardsSummary } from './MobileRewards'
+import { densidad } from '../../lib/cells'
 
 const hhmm = (d) => d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -144,6 +145,7 @@ export default function MobileApp({
               value={stat.X}
             />
             <Stat label="Total" value={stat.total} suffix={`/${map.mines}`} />
+            {densidad(map) && <Stat label="Densidad" value={densidad(map)} />}
           </div>
           <div className="flex h-1.5 overflow-hidden rounded-[3px] bg-surface-2">
             <div className="h-full bg-accent" style={{ width: pct(stat.X) }} />

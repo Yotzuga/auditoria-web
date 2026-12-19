@@ -2,33 +2,10 @@ import { Check, CircleAlert, RefreshCw, Terminal, Undo2 } from 'lucide-react'
 import { hhmm } from '../../lib/modelo'
 import { Spinner } from './ui'
 
-// Piezas visuales del «Modo script» (el script del juego manda las dinamitas; aquí se revisan y se aprueban).
+// Piezas visuales de la escucha del juego (el script manda las dinamitas; aquí se revisan y se aprueban).
 
-/** Interruptor de la cabecera del panel Modelo. */
-export function ModoScriptToggle({ on, onChange }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => onChange(!on)}
-      title="Recibe las dinamitas que disparas en el juego (necesita el script instalado)"
-      className={`flex h-9 shrink-0 items-center gap-2 rounded-[10px] border px-3 text-[13px] font-medium hover:brightness-125 ${
-        on ? 'border-accent-mid bg-accent-soft/40 text-ink' : 'border-line bg-surface-2 text-ink-2'
-      }`}
-    >
-      <Terminal size={14} className={on ? 'text-accent' : ''} />
-      Modo script
-      <span className={`relative h-[18px] w-8 rounded-full ${on ? 'bg-accent' : 'bg-line'}`}>
-        <span className={`absolute top-[2px] size-[14px] rounded-full bg-bg transition-all ${on ? 'left-[16px]' : 'left-[2px]'}`} />
-      </span>
-    </button>
-  )
-}
-
-/** Fila de estado bajo el título: esperando / conectado / mapa distinto. No sale si el modo está apagado. */
-export function EstadoScript({ on, script, estado, nombre, recibidos, ultima }) {
-  if (!on) return null
+/** Fila de estado bajo el título: esperando / conectado / mapa distinto. */
+export function EstadoScript({ script, estado, nombre, recibidos, ultima }) {
   const sinSenal = !script?.conectado || estado === 'ninguno'
   const tono = sinSenal || estado === 'sin-vincular' ? 'border-accent-mid bg-accent-soft/40 text-accent' : estado === 'ok' ? 'border-success/50 bg-success-soft text-success' : 'border-danger/50 bg-danger/10 text-danger'
   const texto = sinSenal ? 'Esperando al script del juego' : estado === 'ok' ? `Script conectado · ${nombre}` : estado === 'sin-vincular' ? 'Mapa del juego sin vincular' : 'Mapa distinto al del juego'
@@ -127,7 +104,6 @@ export function BandaVistaPrevia({ n }) {
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-[13px] font-semibold">{n === 1 ? '1 disparo nuevo del juego' : `${n} disparos nuevos del juego`}</span>
-        <span className="text-xs leading-snug text-ink-2">Revísalos en el tablero antes de aprobar. Las correcciones (–, #, O) las haces tú.</span>
       </div>
     </div>
   )
