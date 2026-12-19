@@ -17,10 +17,11 @@ npm run build    # genera dist/
 ## Datos: `mapas.json`
 
 La primera vez, pulsa **Vincular mapas.json** (arriba) y elige **Crear** o **Abrir**. Desde entonces la app
-guarda en ese archivo **solo cuando tú lo pides**: botón **Guardar** o `Ctrl S` (no hay autoguardado;
-Chrome o Edge; si el navegador pide permiso otra vez, la
-pastilla dice **Reconectar**). Recomendado: `data/mapas.json` dentro del proyecto.
-`localStorage` queda como respaldo. Si el archivo no se puede leer, la app no lo toca.
+guarda **solo cuando tú lo pides**: botón **Guardar** o `Ctrl S` (Chrome o Edge; si el navegador pide permiso
+otra vez, la pastilla dice **Reconectar**). Recomendado: `data/mapas.json` dentro del proyecto.
+Cada guardado escribe a la vez en el archivo vinculado, en `localStorage` (respaldo del navegador) y en la nube si
+hay sesión. No hay autoguardado: si cierras o recargas con cambios sin guardar, el navegador pregunta antes.
+Si el archivo no se puede leer, la app no lo toca.
 
 ```json
 {
@@ -40,41 +41,47 @@ pastilla dice **Reconectar**). Recomendado: `data/mapas.json` dentro del proyect
 }
 ```
 
-Códigos de casilla (separados por espacio, una cadena por fila):
+Códigos de casilla (separados por espacio, una cadena por fila). Ojo: la letra que se guarda **no** es la tecla
+que se pulsa (ver la tabla de Notación).
 
-| Código | Significado |
-|---|---|
-| `.` | sin definir |
-| `0` | cero revelado |
-| `1`–`8` | número revelado |
-| `k1`–`k8` | número conocido (sin revelar) |
-| `x` | mina identificada |
-| `X` | mina revelada; con sufijo = recompensa: `Xp` Plinko, `Xm` Mines, `Xg` Gachas, `Xc` Cartas, `Xs` SP, `Xe` Esencias (`Xv`, el antiguo Variado, se lee como SP) |
-| `r` | posible mina |
-| `q` | posible nº (`-` blanco) |
-| `w` | nº seguro (`#`) |
-| `e` | sin certeza (`-` rojo) |
+| Código | Botón | Se ve | Tecla |
+|---|---|---|---|
+| `.` | sin definir | vacía | `⌫` / `Supr` |
+| `0` | Cero | `–` gris | `0` |
+| `1`–`8` | número revelado | número en color | `1`–`8` |
+| `k1`–`k8` | número conocido (sin revelar) | número en color, fondo oscuro | `Num 1`–`8` o `⇧1`–`⇧8` |
+| `x` | Identificada | `x` | `X` |
+| `X` | Revelada; con sufijo = recompensa: `Xp` Plinko, `Xm` Mines, `Xg` Gachas, `Xc` Cartas, `Xs` SP, `Xe` Esencias (`Xv`, el antiguo Variado, se lee como SP) | `X` | `⇧X` |
+| `r` | Posible mina | `○` | `O` o `R` |
+| `w` | Nº seguro | `#` | `Q` |
+| `e` | Sin certeza | `–` rojo | `W` |
+| `q` | Posible nº | `–` blanco | `E` |
 
 Marcadas, reveladas, total, recompensas y estado del mapa **no se guardan**: se calculan al abrir.
 `npm test` comprueba que codificar y decodificar no pierde nada.
 
-## Notación (igual que la hoja)
+## Notación (teclas)
 
-| Tecla | Casilla |
-|---|---|
-| `X` | `x` mina identificada (sin revelar) |
-| `⇧X` | `X` mina revelada → pide recompensa (teclas `1`–`5`) |
-| `O` o `R` | posible mina |
-| `Q` | posible nº (`-` blanco) |
-| `W` | nº seguro, valor desconocido (`#`) |
-| `E` | sin certeza (`-` rojo) |
-| `0` | cero revelado (`-` negro) |
-| `1`–`8` (fila superior) | número revelado |
-| `Num 1`–`Num 8` (teclado numérico) | número conocido (aún sin revelar) |
-| `⇧1`–`⇧8` | número conocido, alternativa si no tienes teclado numérico |
-| `⌫` | borrar |
-| flechas | mover entre casillas |
-| `Ctrl S` | guardar ahora |
+Fuente: `src/App.jsx` (teclas) y `src/components/Inspector.jsx` (botones).
+
+| Tecla | Botón | Casilla (código en el archivo) |
+|---|---|---|
+| `X` | Identificada | `x` mina identificada, sin revelar |
+| `⇧X` | Revelada | `X` mina revelada → pide recompensa |
+| `1`–`6` sobre una mina revelada | — | recompensa: Plinko, Mines, Gachas, Cartas, SP, Esencias |
+| `O` o `R` | Posible mina | `r` |
+| `Q` | Nº seguro | `w` (`#`, número de valor desconocido) |
+| `W` | Sin certeza | `e` (`–` rojo, seguro pero sin saber si es número) |
+| `E` | Posible nº | `q` (`–` blanco, posible número / cero deducido) |
+| `0` | Cero | `0` (`–` gris) |
+| `1`–`8` (fila superior) | — | número revelado |
+| `Num 1`–`Num 8` (teclado numérico) | — | `k1`–`k8` número conocido, aún sin revelar |
+| `⇧1`–`⇧8` | — | número conocido, alternativa si no tienes teclado numérico |
+| `⌫` o `Supr` | — | borrar |
+| flechas | — | mover entre casillas |
+| `Esc` | — | cerrar el selector de recompensa |
+| `Ctrl S` | — | guardar ahora |
+| `Ctrl Z` / `Ctrl Y` (o `Ctrl ⇧Z`) | — | deshacer / rehacer |
 
 Total = marcadas (`x`) + reveladas (`X`), contra el total de minas del mapa.
 
@@ -86,22 +93,38 @@ Equivalencias: `$text-primary → ink`, `$text-secondary → ink-2`, `$text-mute
 
 ## Estructura
 
-- `src/lib/cells.js` – tipos de casilla, estadísticas y estado del mapa
-- `src/lib/store.js` – mapas + autoguardado en localStorage
-- `src/components/` – TopBar, BoardPanel, Inspector, NewMapDialog, MapsDialog
+- `src/lib/cells.js` – tipos de casilla, nombres, colores de los números 1–8, estadísticas y estado del mapa
+- `src/lib/codec.js` – letra de cada casilla en `mapas.json` (`encodeCell` / `decodeCell`)
+- `src/lib/store.js` – mapas, guardado (archivo + localStorage + nube) e ids que no se reutilizan
+- `src/components/CellGlyph.jsx` – símbolo y color de cada casilla (colores en `src/index.css`)
+- `src/components/Inspector.jsx` – panel de casilla (botones Identificada, Revelada, Posible mina…)
+- `src/components/mobile/` – versión para teléfono
+- `src/components/modelo/` – panel Modelo (motor local) y Modo script
 - `src/App.jsx` – selección, atajos de teclado y diálogos
+
+`npm test` corre `scripts/*.test.mjs`: codec, reglas, completar, modelo y juego.
+
+## Panel Modelo y Modo script
+El panel **Modelo** habla con el motor local (`python bm2.py servir`, `127.0.0.1:8787`).
+Con **Modo script** encendido, las dinamitas que manda el script de Tampermonkey se dibujan en **morado** en el
+mapa vinculado; se guardan con **Aprobar jugada** o se deshacen con **Rechazar**.
+Cada mapa se vincula una vez con el botón **Vincular con «nombre»**. El nombre lo pones tú al crear el mapa
+(la app propone `Mapa N`).
 
 ## Publicar gratis en GitHub Pages
 
 1. Crea un repo **público** en GitHub (p. ej. `auditoria-web`) y sube esta carpeta (`git init`, `git add .`, `git commit`, `git remote add origin …`, `git push -u origin main`).
 2. En el repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Cada `git push` a `main` corre `.github/workflows/deploy.yml` (tests + build) y publica en `https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/`.
+3. Cada `git push` a `main` corre `.github/workflows/deploy.yml` (tests + build) y publica en `https://<usuario>.github.io/<repo>/` (este repo: `https://yotzuga.github.io/auditoria-web/`).
 
 `data/*.json` está en `.gitignore`: tus mapas no se suben. En la página publicada hay que vincular `mapas.json` una vez (la dirección web cambia respecto a `localhost`).
 
 ## Nube (Firebase, gratis)
-Guarda tus mapas en tu cuenta de Google con el mismo Ctrl S. Pasos y comportamiento en [`docs/NUBE_FIREBASE.md`](docs/NUBE_FIREBASE.md).
-Sin las variables `VITE_FIREBASE_*` la app funciona igual que antes (archivo local / navegador) y ni descarga Firebase.
+Guarda tus mapas en tu cuenta de Google con el mismo Ctrl S. Se configura con cuatro variables:
+`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` y `VITE_FIREBASE_APP_ID`
+(en `.env.local` en tu PC y en **Settings → Secrets and variables → Actions → Variables** del repo para la página publicada).
+Firestore guarda un documento `mapas/<uid>` con el mismo JSON de `mapas.json` (ver `docs/FORMATO_MAPAS.md`).
+Sin esas variables la app funciona igual que antes (archivo local / navegador) y ni descarga Firebase.
 
 ## Versión para teléfono (pantalla vertical)
 Con menos de 768 px de ancho la app usa el diseño móvil de `Mineswepper.pen` ("Editando casilla" y "Mina revelada (recompensa)"):

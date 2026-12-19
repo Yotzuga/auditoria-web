@@ -44,19 +44,22 @@ Fila 1 = primera cadena, columna 1 = primer código (índices desde 1, como en l
 
 ## Códigos de casilla
 
-| Código | Significado | Hoja "Mine" | `grid.py` |
-|---|---|---|---|
-| `.` | Casilla vacía (sin tocar) | celda vacía | `E` |
-| `0` | Cero revelado | `-` negro | `K` |
-| `1`–`8` | Número revelado | número | `N`, val = n |
-| `k1`–`k8` | Número **conocido** en casilla sin revelar (seguro, valor deducido) | *(nuevo)* | `H` + `known[(f,c)] = n` |
-| `x` | Mina identificada (marcada, aún sin reventar) | `x` | `M`, val `'x'` |
-| `X` | Mina revelada (reventada) | `X` | `M`, val `'X'` |
-| `Xp` `Xm` `Xg` `Xc` `Xs` `Xe` | Mina revelada + recompensa: **p**linko, **m**ines, **g**achas, **c**artas, **s**p, **e**sencias (`Xv`, el antiguo Variado, se lee como SP) | `X` | `M` `'X'` + `rewards[(f,c)]` |
-| `r` | Posible mina | `O` | `O` |
-| `q` | Posible nº / cero deducido | `-` blanco | `W` |
-| `w` | Nº seguro (valor desconocido) | `#` | `H` |
-| `e` | Sin certeza | `-` rojo | `R` |
+Fuente: `src/lib/codec.js` (letras), `src/components/CellGlyph.jsx` (dibujo) y `src/App.jsx` (teclas).
+**La letra del archivo no es la tecla**: por ejemplo, la tecla `Q` guarda `w`.
+
+| Código | Botón en la app | Se ve | Tecla | Hoja "Mine" | `grid.py` |
+|---|---|---|---|---|---|
+| `.` | sin definir | vacía | `⌫` / `Supr` | celda vacía | `E` |
+| `0` | Cero | `–` gris | `0` | `-` negro | `K` |
+| `1`–`8` | número revelado | número | `1`–`8` | número | `N`, val = n |
+| `k1`–`k8` | número **conocido** en casilla sin revelar (seguro, valor deducido) | número, fondo oscuro | `Num 1`–`8` / `⇧1`–`⇧8` | *(nuevo)* | `H` + `known[(f,c)] = n` |
+| `x` | Identificada (marcada, aún sin reventar) | `x` | `X` | `x` | `M`, val `'x'` |
+| `X` | Revelada (reventada) | `X` | `⇧X` | `X` | `M`, val `'X'` |
+| `Xp` `Xm` `Xg` `Xc` `Xs` `Xe` | Revelada + recompensa: **p**linko, **m**ines, **g**achas, **c**artas, **s**p, **e**sencias (`Xv`, el antiguo Variado, se lee como SP) | `X` | `⇧X` y luego `1`–`6` | `X` | `M` `'X'` + `rewards[(f,c)]` |
+| `r` | Posible mina | `○` | `O` o `R` | `O` | `O` |
+| `w` | Nº seguro (valor desconocido) | `#` | `Q` | `#` | `H` |
+| `e` | Sin certeza (seguro, sin saber si es número) | `–` rojo | `W` | `-` rojo | `R` |
+| `q` | Posible nº / cero deducido | `–` blanco | `E` | `-` blanco | `W` |
 
 Notas:
 - La recompensa es solo el conteo por sufijo: la posición no importa, pero vive en la misma casilla que su `X`, así nunca se desincroniza de las minas.
