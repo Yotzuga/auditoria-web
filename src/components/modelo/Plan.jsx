@@ -59,9 +59,9 @@ function NetoPlan({ plan, reg, neto, mapa, mapaNombre, shots = [] }) {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-accent-mid bg-accent-soft/40 px-4 py-3.5">
       {verPlan && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[13px] font-semibold">Neto esperado del plan</span>
+            <span className="whitespace-nowrap text-[13px] font-semibold">Neto esperado del plan</span>
             <span className="text-[11px] text-ink-3">
               {activos.length} {activos.length === 1 ? 'disparo' : 'disparos'} × 100 SP{sin > 0 ? ` · ${sin} sin disparar` : ''}
             </span>

@@ -217,7 +217,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     : 'Conectando con el motor…'
 
   return (
-    <aside className={`${active ? 'flex' : 'hidden'} w-[520px] shrink-0 flex-col border-l border-line bg-surface max-xl:w-[440px] max-lg:w-full max-lg:border-l-0 max-lg:border-t`}>
+    <aside className={`${active ? 'flex' : 'hidden'} w-[520px] shrink-0 flex-col border-l border-line bg-surface max-xl:w-[490px] max-lg:w-full max-lg:border-l-0 max-lg:border-t`}>
       <div className="flex shrink-0 flex-col gap-4 px-6 pt-6">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1.5">

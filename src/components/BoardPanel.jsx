@@ -176,8 +176,8 @@ export default function BoardPanel({ map, sel, onSelect, bad, overlay, fitKey, h
       className="flex min-h-0 flex-1 justify-center overflow-auto px-10 pb-9 pt-7 max-lg:flex-none max-lg:justify-start max-lg:overflow-x-auto max-lg:overflow-y-visible max-lg:px-4 max-lg:pb-6 max-lg:pt-5"
     >
       <div className="flex flex-col gap-4" style={{ width: Math.max(boardW + 2, 520), minWidth: 'min-content' }}>
-        <div className="flex items-end justify-between">
-          <div className="flex gap-9">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="flex gap-7">
             <Stat
               label="Marcadas"
               glyph={
@@ -199,7 +199,7 @@ export default function BoardPanel({ map, sel, onSelect, bad, overlay, fitKey, h
             <Stat label="Total" value={total} suffix={`/${map.mines}`} />
             {densidad(map) && <Stat label="Densidad" value={densidad(map)} />}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
           {history && (
             <div className="flex items-center gap-0.5 rounded-[10px] border border-line bg-surface p-[3px]">
               <button
@@ -228,7 +228,7 @@ export default function BoardPanel({ map, sel, onSelect, bad, overlay, fitKey, h
             <button type="button" className={zbtn} aria-label="Alejar" onClick={() => step(-1)}>
               <Minus size={14} />
             </button>
-            <span className="px-1.5 font-num text-xs font-medium">{zoom} %</span>
+            <span className="min-w-[46px] whitespace-nowrap px-1 text-center font-num text-xs font-medium">{zoom} %</span>
             <button type="button" className={zbtn} aria-label="Acercar" onClick={() => step(1)}>
               <Plus size={14} />
             </button>
