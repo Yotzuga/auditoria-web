@@ -177,14 +177,8 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     setOrden(o)
     calc(o, false)
   }
-  // la pestaña Picos se calcula al abrirla y cada vez que cambia el tablero (si está abierta)
+  // la pestaña Picos solo calcula cuando pulsas «Recalcular» (es pesado); si el tablero cambia, avisa que está desactualizada
   const { doExplora } = m
-  const exploraKey = m.key
-  useEffect(() => {
-    if (!(active && status === 'ok' && tab === 'Picos')) return
-    const t = setTimeout(() => doExplora(), 1500) // espera a que dejes de editar el tablero
-    return () => clearTimeout(t)
-  }, [active, status, tab, exploraKey, doExplora])
 
   // la pestaña Resumen lee todos los disparos: se pide al abrirla
   const { doResumen } = m

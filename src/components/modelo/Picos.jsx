@@ -24,7 +24,9 @@ export default function Picos({ d, busy, stale, onCalc, focus, onFocus }) {
           type="button"
           onClick={onCalc}
           disabled={busy}
-          className="flex h-8 items-center gap-1.5 rounded-[10px] border border-line bg-surface-2 px-3 text-xs font-medium hover:brightness-125 disabled:opacity-60"
+          className={`flex h-8 items-center gap-1.5 rounded-[10px] border px-3 text-xs font-medium hover:brightness-125 disabled:opacity-60 ${
+            stale || !d ? 'border-accent-mid bg-accent-soft/40 text-accent' : 'border-line bg-surface-2'
+          }`}
         >
           {busy ? <Spinner size={13} /> : <RefreshCw size={13} />}
           {stale ? 'Recalcular (el tablero cambió)' : 'Recalcular'}
@@ -36,7 +38,7 @@ export default function Picos({ d, busy, stale, onCalc, focus, onFocus }) {
             <Spinner /> Calculando…
           </div>
         ) : (
-          <Empty icon={Pickaxe} title="Sin sugerencias todavía" text="Se calculan al abrir esta pestaña." />
+          <Empty icon={Pickaxe} title="Sin sugerencias todavía" text="Pulsa «Recalcular» para ver dónde conviene picar." />
         )
       ) : !d.celdas?.length ? (
         <div className={`${card} px-4 py-6 text-center text-[13px] text-ink-2`}>No hay ventanas cerca del umbral: no hace falta explorar.</div>
