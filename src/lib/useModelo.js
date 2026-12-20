@@ -164,7 +164,8 @@ export function useModelo(map, active) {
   /** Dónde picar con madera, hierro o diamante (no guarda nada). */
   const doExplora = useCallback(async () => {
     const k = keyRef.current
-    const d = await req('explora', '/explora', { ...boardBody(mapRef.current), precision: 'normal' })
+    // precisión rápida (8000 muestras): la lista sale igual de ordenada y no frena a Revisar ni al Plan
+    const d = await req('explora', '/explora', { ...boardBody(mapRef.current), precision: 'rapida' })
     if (d && keyRef.current === k) setExplora({ d, key: k })
     return d
   }, [req])

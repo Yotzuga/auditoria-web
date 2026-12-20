@@ -182,7 +182,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
   const exploraKey = m.key
   useEffect(() => {
     if (!(active && status === 'ok' && tab === 'Picos')) return
-    const t = setTimeout(() => doExplora(), 600)
+    const t = setTimeout(() => doExplora(), 1500) // espera a que dejes de editar el tablero
     return () => clearTimeout(t)
   }, [active, status, tab, exploraKey, doExplora])
 
