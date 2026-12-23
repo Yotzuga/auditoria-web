@@ -1,6 +1,19 @@
 // Pruebas del Modo script (lo puro): identidad del mapa, casillas del juego → tablero, resumen de aprobación y rechazo.
 import assert from 'node:assert/strict'
-import { recompensaDeJuego, celdaDeJuego, celdasDeDisparo, cambiosParaRechazar, esDinamita, estadoMapa, filasSinDisparar, mismoMapa, resumenJuego } from '../src/lib/juego.js'
+import { recompensaDeJuego, celdaDeJuego, celdasDeDisparo, cambiosParaRechazar, elegirScript, esDinamita, estadoMapa, filasSinDisparar, mismoMapa, resumenJuego } from '../src/lib/juego.js'
+
+// un latido por mapa: cada Auditoría toma el de su mapa aunque el otro navegador haya latido después
+{
+  const mp28 = { rows: 20, cols: 22, mines: 79, name: 'Mp28' }
+  const de27 = { conectado: true, mapa: { filas: 20, cols: 21, minas: 75, creado: 'a', nombre: 'Mp27' } }
+  const de28 = { conectado: true, mapa: { filas: 20, cols: 22, minas: 79, creado: 'b', nombre: 'Mp28' } }
+  const nuevo = { conectado: true, mapa: { filas: 20, cols: 22, minas: 79, creado: 'c' } }
+  assert.equal(elegirScript([de27, de28], mp28), de28)                 // el más reciente es Mp27, pero se toma el de Mp28
+  assert.equal(elegirScript([de27, nuevo], mp28), nuevo)               // mismo tamaño sin vincular: para ofrecer «Vincular»
+  assert.equal(elegirScript([de27], mp28), de27)                       // solo hay otro: se muestra «mapa distinto»
+  assert.equal(elegirScript([{ ...de28, conectado: false }, de27], mp28), de27)
+  assert.equal(elegirScript([], mp28), null)
+}
 
 const map = { rows: 22, cols: 20, mines: 78, name: 'Mp64' }
 

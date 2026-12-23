@@ -9,13 +9,14 @@ const firmaDe = (lista) => JSON.stringify(lista.map((x) => `${x.id}|${x.mapa?.no
  * Buzón de disparos del juego (el script del navegador los deja en el motor; aquí solo se leen).
  * Mientras `enabled`, pregunta cada 2,5 s (en pausa si la pestaña está oculta). Devuelve:
  *   pendientes  disparos de dinamita sin aprobar ni rechazar (ya calculados por el motor: fila, col, S, SP, celdas…)
- *   script      { conectado, mapa } — si el script del juego da señales y qué mapa tiene abierto el juego
+ *   scripts     [{ conectado, mapa }] — un latido por mapa del juego (del más reciente al más viejo); usa elegirScript()
+ *   script      el más reciente (atajo)
  *   error       texto si el motor no contestó (null si todo bien)
  * Solo lee y descarta; no toca el tablero.
  */
 export function useJuego({ enabled, server, token }) {
   const [pendientes, setPendientes] = useState([])
-  const [script, setScript] = useState(null)
+  const [scripts, setScripts] = useState([])
   const [error, setError] = useState(null)
   const [tick, setTick] = useState(0)
   const firma = useRef({ p: '', s: '' })
@@ -24,7 +25,7 @@ export function useJuego({ enabled, server, token }) {
     if (!enabled) {
       firma.current = { p: '', s: '' }
       setPendientes([])
-      setScript(null)
+      setScripts([])
       setError(null)
       return undefined
     }
@@ -43,11 +44,13 @@ export function useJuego({ enabled, server, token }) {
           firma.current.p = fp
           setPendientes(p)
         }
-        const s = d.script ? { conectado: !!d.script.conectado, mapa: d.script.mapa || null } : null
+        // motores viejos solo mandan «script»; los nuevos, un latido por mapa en «scripts»
+        const crudos = Array.isArray(d.scripts) ? d.scripts : d.script ? [d.script] : []
+        const s = crudos.map((x) => ({ conectado: !!x.conectado, mapa: x.mapa || null }))
         const fs = JSON.stringify(s)
         if (fs !== firma.current.s) {
           firma.current.s = fs
-          setScript(s)
+          setScripts(s)
         }
         setError(null)
       } catch (e) {
@@ -102,5 +105,5 @@ export function useJuego({ enabled, server, token }) {
     [server, token],
   )
 
-  return { pendientes, script, error, refrescar, descartar, vincular }
+  return { pendientes, scripts, script: scripts[0] || null, error, refrescar, descartar, vincular }
 }

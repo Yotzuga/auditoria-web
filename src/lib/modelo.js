@@ -54,6 +54,10 @@ export const loadPlan = (mapId, firma) => {
 
 export const loadServer = () => read(KEY) || DEFAULT_SERVER
 export const saveServer = (url) => write(KEY, url)
+// Interruptor del motor en ESTE navegador: apagado = Auditoría no le pide nada al motor (útil con el juego en dos navegadores)
+const ENCENDIDO_KEY = 'auditoria.motor.encendido'
+export const loadEncendido = () => read(ENCENDIDO_KEY) !== '0'
+export const saveEncendido = (on) => write(ENCENDIDO_KEY, on ? '' : '0')
 export const loadToken = () => read(TOKEN_KEY)
 export const saveToken = (t) => write(TOKEN_KEY, t)
 

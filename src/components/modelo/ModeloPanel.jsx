@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Crosshair, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Crosshair, Power, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useModelo } from '../../lib/useModelo'
 import { useJuego } from '../../lib/useJuego'
-import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, esDinamita, guardarAntes, estadoMapa, leerAntes, mismoMapa } from '../../lib/juego'
+import { borrarAntes, cambiosParaRechazar, celdasDeDisparo, elegirScript, esDinamita, guardarAntes, estadoMapa, leerAntes, mismoMapa } from '../../lib/juego'
 import { hhmm } from '../../lib/modelo'
 import { revisar } from '../../lib/reglas'
 import { MotorApagado, PideToken } from './Estado'
@@ -111,13 +111,15 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
     return true
   }, [propios, J, olvidar, setCells, m])
   const juego = useMemo(() => ({ shots: propios, aprobado, rechazar }), [propios, aprobado, rechazar])
-  const estadoJuego = status === 'ok' && J.script?.conectado ? estadoMapa(J.script.mapa, map) : 'ninguno'
+  // el latido del juego que corresponde a ESTE mapa (si la escucha corre en dos navegadores, cada uno tiene el suyo)
+  const script = useMemo(() => elegirScript(J.scripts, { rows: mr, cols: mc, mines: mm, name: mn }), [J.scripts, mr, mc, mm, mn])
+  const estadoJuego = status === 'ok' && script?.conectado ? estadoMapa(script.mapa, map) : 'ninguno'
   const mapaDistinto = estadoJuego === 'distinto'
   const sinVincular = estadoJuego === 'sin-vincular'
   const [vinculando, setVinculando] = useState(false)
   const vincular = async () => {
     setVinculando(true)
-    const ok = await J.vincular(J.script.mapa.creado, String(map.name).trim())
+    const ok = await J.vincular(script.mapa.creado, String(map.name).trim())
     setVinculando(false)
     if (!ok) m.setError({ text: 'No se pudo vincular el mapa. Revisa que el motor esté encendido y que el mapa del juego traiga su fecha de creación.' })
   }
@@ -209,9 +211,11 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
   const canCalc = !!rev && !(rev.inconsistencias?.length) && rev.factible !== false
   const off = status === 'off'
   const auth = status === 'auth'
+  const apagado = status === 'apagado'
 
   const sub =
-    off ? <span className="text-danger">Sin conexión con el motor local</span>
+    apagado ? <span className="text-ink-3">Motor apagado en este navegador</span>
+    : off ? <span className="text-danger">Sin conexión con el motor local</span>
     : auth ? <span className="text-accent">El motor pide un token</span>
     : rev ? `Analizado a las ${hhmm(rev.analizado)} · precisión ${rev.precision}`
     : 'Conectando con el motor…'
@@ -230,8 +234,24 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
           <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
+            role="switch"
+            aria-checked={!apagado}
+            onClick={() => m.setEncendido(apagado)}
+            title={apagado ? 'Encender: este navegador vuelve a hablar con el motor' : 'Apagar: este navegador deja de pedirle cosas al motor'}
+            className={`flex h-9 shrink-0 items-center gap-2 rounded-[10px] border px-3 text-[13px] font-medium hover:brightness-125 ${
+              apagado ? 'border-line bg-surface-2 text-ink-3' : 'border-success/50 bg-success-soft text-success'
+            }`}
+          >
+            <Power size={14} />
+            Motor
+            <span className={`relative h-[18px] w-8 rounded-full ${apagado ? 'bg-line' : 'bg-success'}`}>
+              <span className={`absolute top-[2px] size-[14px] rounded-full bg-bg transition-all ${apagado ? 'left-[2px]' : 'left-[16px]'}`} />
+            </span>
+          </button>
+          <button
+            type="button"
             onClick={() => (off || auth ? m.connect() : (m.doRevisa(), m.doRetro()))}
-            disabled={off || auth ? status === 'checking' : m.busy.revisa}
+            disabled={apagado || (off || auth ? status === 'checking' : m.busy.revisa)}
             className={`flex h-9 shrink-0 items-center gap-2 rounded-[10px] border border-line bg-surface-2 px-3.5 text-[13px] font-medium hover:brightness-125 disabled:opacity-60 ${off || auth ? 'text-ink-3' : ''}`}
           >
             {m.busy.revisa || status === 'checking' ? <Spinner size={14} /> : <RefreshCw size={14} />}
@@ -239,7 +259,7 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
           </button>
           </div>
         </div>
-        {status === 'ok' && <EstadoScript script={J.script} estado={estadoJuego} nombre={map.name} recibidos={propios.length} ultima={propios.at(-1)?.recibido} />}
+        {status === 'ok' && <EstadoScript script={script} estado={estadoJuego} nombre={map.name} recibidos={propios.length} ultima={propios.at(-1)?.recibido} />}
         <div role="tablist" className="grid grid-cols-5 gap-1 rounded-xl border border-line bg-bg p-1">
           {TABS.map((t) => (
             <button
@@ -251,8 +271,8 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
                 setTab(t)
                 m.setError(null)
               }}
-              disabled={off || auth}
-              className={`h-8 rounded-lg text-xs sm:text-[13px] ${tab === t ? 'bg-surface-2 font-semibold text-ink' : 'font-medium text-ink-2 hover:text-ink'} ${off || auth ? 'opacity-45' : ''}`}
+              disabled={off || auth || apagado}
+              className={`h-8 rounded-lg text-xs sm:text-[13px] ${tab === t ? 'bg-surface-2 font-semibold text-ink' : 'font-medium text-ink-2 hover:text-ink'} ${off || auth || apagado ? 'opacity-45' : ''}`}
             >
               {t}
             </button>
@@ -261,6 +281,25 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-6 pb-5 pt-4 [&>*]:shrink-0">
+        {apagado && (
+          <div className="flex flex-col items-start gap-3 rounded-xl border border-line bg-bg px-4 py-4">
+            <div className="flex items-center gap-2.5">
+              <Power size={16} className="text-ink-3" />
+              <span className="text-[13px] font-semibold">Motor apagado en este navegador</span>
+            </div>
+            <span className="text-xs leading-relaxed text-ink-2">
+              Auditoría no le pide nada al motor desde aquí (ni el buzón del juego). Úsalo cuando tengas Auditoría abierta en otro
+              navegador. El tablero y el guardado siguen funcionando igual.
+            </span>
+            <button
+              type="button"
+              onClick={() => m.setEncendido(true)}
+              className="flex h-9 items-center gap-2 rounded-[10px] border border-success/50 bg-success-soft px-3.5 text-[13px] font-medium text-success hover:brightness-125"
+            >
+              <Power size={14} /> Encender
+            </button>
+          </div>
+        )}
         {off && <MotorApagado server={m.server} lastTry={m.lastTry} message={m.offMsg} checking={false} onRetry={m.connect} onServer={m.setServer} />}
         {auth && <PideToken message={m.authMsg} hadToken={!!m.token} checking={false} onToken={m.setToken} onForget={m.forgetToken} />}
 
@@ -284,8 +323,8 @@ export default function ModeloPanel({ map, active = true, onGo, onOverlay, compl
               </div>
             )}
 
-            {sinVincular && <VincularMapa juego={J.script.mapa} map={map} esperando={esperando} busy={vinculando} onVincular={vincular} />}
-            {mapaDistinto && <MapaDistinto juego={J.script.mapa} map={map} ajenos={ajenos.length} onRetry={J.refrescar} onIgnore={() => J.descartar(ajenos.map((p) => p.id))} onVincular={vincular} busy={vinculando} />}
+            {sinVincular && <VincularMapa juego={script.mapa} map={map} esperando={esperando} busy={vinculando} onVincular={vincular} />}
+            {mapaDistinto && <MapaDistinto juego={script.mapa} map={map} ajenos={ajenos.length} onRetry={J.refrescar} onIgnore={() => J.descartar(ajenos.map((p) => p.id))} onVincular={vincular} busy={vinculando} />}
 
             {(tab === 'Revisar' || tab === 'Plan') && <Completar completar={completar} />}
 

@@ -40,6 +40,23 @@ export const estadoMapa = (ident, map) => {
 export const mismoMapa = (ident, map) => estadoMapa(ident, map) === 'ok'
 
 /**
+ * El motor recuerda un latido por mapa del juego (por si la escucha corre en dos navegadores). De esa lista se toma el que
+ * corresponde al mapa abierto: primero uno conectado y vinculado a este mapa, luego uno conectado del mismo tamaño sin vincular,
+ * luego el conectado más reciente; si ninguno está conectado, el más reciente. `scripts` viene del más reciente al más viejo.
+ */
+export function elegirScript(scripts, map) {
+  const lista = (scripts || []).filter(Boolean)
+  const vivos = lista.filter((s) => s.conectado)
+  return (
+    vivos.find((s) => estadoMapa(s.mapa, map) === 'ok') ||
+    vivos.find((s) => estadoMapa(s.mapa, map) === 'sin-vincular') ||
+    vivos[0] ||
+    lista[0] ||
+    null
+  )
+}
+
+/**
  * Lo que el juego llama «rewardKind» de una mina → la recompensa de Auditoría (la de la ventana Recompensas).
  * SP y polvo (esencias) son recompensas distintas: solo «sp» da SP. Un tipo desconocido no se inventa: la mina queda sin recompensa
  * (la eliges tú con el selector, como siempre).

@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ApiError, boardBody, boardKey, call, cleanServer, cleanToken, isLocalServer, loadPlan, loadServer, loadToken, planFirma, savePlan, saveServer, saveToken,
-  tokenLooksValid,
+  ApiError, boardBody, boardKey, call, cleanServer, cleanToken, isLocalServer, loadEncendido, loadPlan, loadServer, loadToken, planFirma, saveEncendido, savePlan,
+  saveServer, saveToken, tokenLooksValid,
 } from './modelo'
 
 /**
  * Sesión con el motor local para el mapa abierto.
  *  - Lectura (revisa, modelo): se repite sola (con retraso) cada vez que cambia el tablero mientras el panel está abierto.
  *  - Escritura (rankea → guarda la foto base y el plan; disparos → guarda en disparos.csv): solo cuando la persona lo pide.
+ *  - Interruptor «Motor» (por navegador): apagado = no se le pide NADA al motor (status 'apagado').
  * Todo lo que llega del motor se guarda junto a la huella del tablero con que se pidió, así nunca se muestra como
  * «actual» algo calculado con otro tablero.
  */
 export function useModelo(map, active) {
   const [server, setServerState] = useState(() => cleanServer(loadServer()))
   const [token, setTokenState] = useState(loadToken)
-  const [status, setStatus] = useState('checking') // checking | ok | off | auth
+  const [encendido, setEncendidoState] = useState(loadEncendido)
+  const encendidoRef = useRef(encendido)
+  encendidoRef.current = encendido
+  const [status, setStatus] = useState(() => (loadEncendido() ? 'checking' : 'apagado')) // checking | ok | off | auth | apagado
   const [lastTry, setLastTry] = useState(null)
   const [offMsg, setOffMsg] = useState('')
   const [authMsg, setAuthMsg] = useState('')
@@ -73,6 +77,7 @@ export function useModelo(map, active) {
   // una petición por nombre a la vez: la nueva cancela a la anterior
   const req = useCallback(
     async (name, ruta, cuerpo, { quiet = false, errors = false } = {}) => {
+      if (!encendidoRef.current) return null // motor apagado en este navegador: no se pide nada
       ctl.current[name]?.abort()
       const c = new AbortController()
       ctl.current[name] = c
@@ -96,6 +101,7 @@ export function useModelo(map, active) {
   )
 
   const connect = useCallback(async () => {
+    if (!encendidoRef.current) return setStatus('apagado')
     setStatus('checking')
     setOffMsg('')
     ctl.current.salud?.abort()
@@ -121,6 +127,23 @@ export function useModelo(map, active) {
     if (active) connect()
     else ctl.current.salud?.abort()
   }, [active, connect])
+
+  /** Prende o apaga el motor en este navegador (se recuerda). Apagar corta todo lo que estaba en curso. */
+  const setEncendido = useCallback(
+    (on) => {
+      saveEncendido(on)
+      encendidoRef.current = on
+      setEncendidoState(on)
+      if (on) connect()
+      else {
+        Object.values(ctl.current).forEach((x) => x?.abort())
+        setBusy({})
+        setError(null)
+        setStatus('apagado')
+      }
+    },
+    [connect],
+  )
 
   const doRevisa = useCallback(async () => {
     const k = keyRef.current
@@ -206,7 +229,7 @@ export function useModelo(map, active) {
   const fresh = (x) => (x && x.key === key ? x.d : null)
 
   return {
-    server, token, status, lastTry, offMsg, authMsg, busy, error, setError,
+    server, token, status, lastTry, offMsg, authMsg, busy, error, setError, encendido, setEncendido,
     revisa: fresh(revisa), rank: fresh(rank), retro: fresh(retro), explora: fresh(explora),
     resumen,
     lastRevisa: revisa?.d || null, lastRank: rank?.d || null, lastRetro: retro?.d || null, lastExplora: explora?.d || null,
